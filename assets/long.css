@@ -32,3 +32,14 @@
 .shot p { margin: 6px 0 0; font-size: 14px; line-height: 1.55; color: var(--sub); }
 .bad { color: #ff9aa8; font-size: 14px; }
 pre.chap { white-space: pre-wrap; font: 14px/1.6 var(--font); margin: 0; }
+
+/* 메인 (makeshort 형식 · 가로 화면) */
+.hero .wrap { align-items: start; }
+.hero .variant, .hero .jobs { margin-top: 18px; }
+.screen { position: sticky; top: 90px; aspect-ratio: 16 / 9; border-radius: 18px; padding: 8px; background: #000; box-shadow: 0 0 0 2px #2a2950, 0 40px 80px -20px rgba(124, 92, 255, .5); }
+.screen video, .screen img, .screen .ph { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; display: block; background: var(--bg2); }
+.screen .ph { display: grid; place-items: center; color: var(--sub); padding: 20px; text-align: center; }
+details.variant summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+details.variant .refs { margin-top: 14px; }
+.job .steps-bar { max-width: 420px; }
+@media (max-width: 860px) { .screen { position: static; order: -1; } }

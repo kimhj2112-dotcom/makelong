@@ -167,7 +167,7 @@ class Scene:
         """글자 속 첫 숫자가 0부터 올라간다."""
         text = clean(text)
         m = re.search(r"\d[\d,]*(?:\.\d+)?", text)
-        if not m:
+        if not m or re.search(r"\d:\d", text):  # 시각(1:30)은 세지 않는다
             return self.text(x, y, text, size, color, an, t0, layer=layer)
         raw = m[0]
         val, dec = float(raw.replace(",", "")), len(raw.split(".")[1]) if "." in raw else 0

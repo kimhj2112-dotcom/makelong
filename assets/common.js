@@ -2,23 +2,14 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const STEPS = ["queued", "analyzing", "scripting", "reviewing", "polishing", "graphics", "footage", "ready"];
+const STEPS = ["queued", "topic", "analyzing", "scripting", "reviewing", "polishing", "graphics", "footage", "ready"];
 const RENDER_STEPS = ["queued", "voice", "rendering", "done"];
-const LABEL = { queued: "시작하는 중", analyzing: "제미나이가 영상 분석", scripting: "메타 AI가 주제에 맞게 수정", reviewing: "Claude 검수", polishing: "글쓰기 스킬로 다듬기",
+const LABEL = { queued: "시작하는 중", topic: "주제 고르기", analyzing: "제미나이가 영상 분석", scripting: "메타 AI가 주제에 맞게 수정", reviewing: "Claude 검수", polishing: "글쓰기 스킬로 다듬기",
   graphics: "모션그래픽 준비", footage: "Pexels 영상 수집", ready: "준비 완료", voice: "내레이션", rendering: "영상 만드는 중", done: "완성", failed: "멈춤" };
-const isActive = (j) => !j.stale && !["ready", "done", "failed"].includes(j.status);
+const isActive = (j) => !j.stale && (j.status === "ready" ? !!j.auto : !["done", "failed"].includes(j.status));
 const clock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
 
-// 준비 완료·완성 알림 (탭을 보고 있지 않아도 뜬다)
-function notify(title, body, href) {
-  toast(title);
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
-  const n = new Notification(title, { body });
-  n.onclick = () => { focus(); if (href) location.href = href; };
-}
-
 async function startRender(slug) {
-  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
   try { await post("api/render", { slug }); toast("영상을 만들기 시작했어요"); return true; }
   catch (e) { toast(e.message); return false; }
 }

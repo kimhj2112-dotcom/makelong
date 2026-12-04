@@ -9,7 +9,6 @@
 """
 import argparse
 import json
-import os
 import re
 import sys
 import time
@@ -17,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from common import VIDEOS, write_json
+from common import VIDEOS, env_key, write_json
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
 MAIN = ["gemini-flash-latest", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-2.5-flash", "gemini-flash-lite-latest"]
@@ -29,20 +28,8 @@ class GeminiError(RuntimeError):
     pass
 
 
-def api_key():
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not key and os.name == "nt":  # setx 직후에도 되게
-        import winreg
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
-                key = str(winreg.QueryValueEx(k, "GEMINI_API_KEY")[0]).strip()
-        except OSError:
-            pass
-    return key
-
-
 def ask(parts, models=MAIN, as_json=False, search=False, timeout=300, retries=1):
-    key = api_key()
+    key = env_key("GEMINI_API_KEY")
     if not key:
         raise GeminiError("GEMINI_API_KEY 없음")
     if isinstance(parts, str):

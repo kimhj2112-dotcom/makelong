@@ -3,51 +3,59 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>makelong · 롱폼 영상 작업실</title>
+  <title>makelong · 롱폼 제작 작업실</title>
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/long.css">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="./"><span class="rec"></span>makelong</a>
-    <nav><a href="#videos">내 영상</a><a href="docs/SCRIPT_RULES.md" target="_blank">대본 규칙</a></nav>
+    <nav><a href="#videos">완성된 롱폼</a><a href="docs/SCRIPT_RULES.md" target="_blank">제작 규칙</a></nav>
   </header>
 
-  <main class="wrap maker">
-    <h1>어떤 이야기를 <span class="hl">길게</span> 해 볼까요?</h1>
-    <form class="make" id="topicForm">
-      <input id="topic" placeholder="예: 인공지능이 바꾸는 일자리" maxlength="200" aria-label="영상 주제" required>
-      <button class="btn-make" id="btnRefs">참조 영상 찾기</button>
-    </form>
-
-    <div class="jobs" id="jobs" aria-live="polite"></div>
-
-    <section class="step" id="refStep" hidden>
-      <div class="sec-head"><h2>참조할 영상을 고르세요</h2><span id="refNote"></span></div>
-      <div class="refs" id="refs"></div>
-      <form class="linkrow" id="addForm">
-        <input id="addUrl" type="url" placeholder="다른 유튜브 링크 직접 넣기" aria-label="유튜브 링크">
-        <button class="btn">추가</button>
-      </form>
-    </section>
-
-    <section class="step" id="optStep" hidden>
-      <div class="variant">
-        <div class="v-head"><b>생성 버전 <span id="vNum"></span></b><button type="button" class="btn v-roll" id="btnRoll">다시 뽑기</button></div>
-        <div class="v-grid" id="vGrid"></div>
-        <div class="opts">
-          <label>길이 <select id="minutes"><option value="3">3분</option><option value="5">5분</option><option value="8" selected>8분</option><option value="12">12분</option><option value="15">15분</option></select></label>
-          <label><input type="checkbox" id="eleven"> 일레븐랩스 목소리 (글자 수만큼 크레딧 사용)</label>
+  <section class="hero">
+    <div class="glow" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="wrap">
+      <div>
+        <h1><span class="hl">한 번의 클릭</span>으로<br>롱폼 영상 한 편.</h1>
+        <p class="lead">주제 선정, 대본, 모션그래픽, 영상 소스, 노래, 렌더까지 알아서 이어집니다. 끝나면 알려 드려요.</p>
+        <div class="make">
+          <input id="topic" placeholder="주제 (비우면 요즘 뜨는 주제로 자동 선정)" maxlength="200" aria-label="주제">
+          <button id="btnMake" class="btn-make">🎬 롱폼 만들기</button>
         </div>
-      </div>
-      <div class="go">
-        <button class="btn-make" id="btnPrepare">영상 준비하기</button>
-        <span class="hint">대본, 그래픽, 영상 소스가 모두 준비되면 알려 드려요. 영상은 그다음에 만들어요.</span>
-      </div>
-    </section>
+        <div class="hint" id="makeHint" style="margin-top:8px" role="status"></div>
 
+        <div class="jobs" id="jobs" aria-live="polite"></div>
+
+        <div class="variant" id="variant">
+          <div class="v-head"><b>🧬 이번 생성 버전 <span id="vNum"></span></b>
+            <button type="button" class="btn v-roll" id="btnRoll">🎲 다시 뽑기</button></div>
+          <div class="v-grid" id="vGrid"></div>
+          <div class="opts">
+            <label>길이 <select id="minutes"><option value="3">3분</option><option value="5" selected>5분</option><option value="8">8분</option><option value="12">12분</option><option value="15">15분</option></select></label>
+            <label><input type="checkbox" id="eleven"> 일레븐랩스 목소리 (크레딧 사용)</label>
+            <label><input type="checkbox" id="review"> 장면을 먼저 확인하고 만들기</label>
+          </div>
+        </div>
+
+        <details class="variant" id="refBox">
+          <summary>참조할 유튜브 영상 직접 고르기 (안 고르면 자동)</summary>
+          <p class="hint" id="refNote">위에 주제를 적고 누르면 관련 영상을 조회수 순으로 5개 보여 드려요.</p>
+          <button type="button" class="btn" id="btnRefs">참조 영상 찾기</button>
+          <div class="refs" id="refs"></div>
+          <form class="linkrow" id="addForm">
+            <input id="addUrl" type="url" placeholder="유튜브 링크 직접 넣기" aria-label="유튜브 링크">
+            <button class="btn">추가</button>
+          </form>
+        </details>
+      </div>
+      <div class="screen" id="heroScreen"><div class="ph">아직 만든 롱폼이 없어요</div></div>
+    </div>
+  </section>
+
+  <main class="wrap">
     <section class="block" id="videos">
-      <div class="sec-head"><h2>내 영상</h2><span id="count"></span></div>
+      <div class="sec-head"><h2>완성된 롱폼</h2><span id="count"></span></div>
       <div class="grid wide" id="grid"></div>
     </section>
   </main>

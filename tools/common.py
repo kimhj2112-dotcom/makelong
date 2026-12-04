@@ -46,6 +46,19 @@ def write_json(path, data):
             time.sleep(0.3)
 
 
+def env_key(name):
+    """환경변수 → 없으면 Windows 사용자 환경변수에서 바로 읽는다 (등록 직후 서버를 다시 켜지 않아도 되게)."""
+    key = os.environ.get(name, "").strip()
+    if not key and os.name == "nt":
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+                key = str(winreg.QueryValueEx(k, name)[0]).strip()
+        except OSError:
+            pass
+    return key
+
+
 def load_video(slug):
     if not SLUG_RE.match(slug):
         sys.exit(f"slug 형식이 아닙니다: {slug}")

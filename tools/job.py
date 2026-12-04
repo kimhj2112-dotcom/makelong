@@ -9,7 +9,7 @@ from datetime import datetime
 
 from common import JOBS, SLUG_RE, VIDEOS, read_json, write_json
 
-STEPS = ["queued", "analyzing", "scripting", "reviewing", "polishing", "graphics", "footage", "ready"]
+STEPS = ["queued", "topic", "analyzing", "scripting", "reviewing", "polishing", "graphics", "footage", "ready"]
 RENDER_STEPS = ["voice", "rendering", "done"]
 ACTIVE = {*STEPS[:-1], "voice", "rendering"}
 
@@ -45,7 +45,7 @@ def update(job_id, note=None, **kw):
     write_json(path, job)
     if job.get("status") != before:
         name = job.get("topic") or job.get("slug") or ""
-        msg = {"ready": ("영상 준비가 끝났어요", f"{name} · 사이트에서 '영상 생성'을 눌러 주세요"),
+        msg = {"ready": None if job.get("auto") else ("영상 준비가 끝났어요", f"{name} · 사이트에서 '영상 생성'을 눌러 주세요"),
                "done": ("영상이 완성됐어요", name), "failed": ("작업이 멈췄어요", f"{name} · {note or ''}")}.get(job.get("status"))
         if msg:
             notify(*msg)

@@ -37,7 +37,7 @@ async function load() {
     ${row("챕터", r.chapters ? `<pre class="chap">${esc(r.chapters.join("\n"))}</pre>` : "")}
     ${row("설명", esc(v.description || ""))}${row("해시태그", esc((v.hashtags || []).join(" ")))}
     ${row("출처", (v.sources || []).map((x) => link(x.url, x.title)).join("<br>"))}
-    ${row("Pexels 영상", clips.map((c) => link(c.source, c.id)).join(", "))}
+    ${row("Pexels 영상", clips.map((c) => link(c.source, c.by || c.id)).join(", "))}
     ${row("노래", v.song ? `${esc(v.song.title)}${(v.song.files || []).map((f) => `<br>드라이브 music 폴더: ${esc(f)}`).join("")}${[v.song.gemini, ...(v.song.urls || [])].filter(Boolean).map((u) => `<br>${link(u)}`).join("")}` : "")}
     ${row("다른 무료 음악 앱", MUSIC_APPS.map(([n, u, d]) => `${link(u, n)} · ${esc(d)}`).join("<br>"))}
     ${row("메모", (v.notes || []).map(esc).join("<br>"))}</dl>`;
@@ -57,7 +57,7 @@ async function poll() {
     if (j && prog) {
       if (isActive(j)) { $("#btnRender").disabled = true; prog.textContent = j.progress || LABEL[j.status]; poll.t = setTimeout(poll, 3000); }
       else if (last && last !== j.status) {
-        if (j.status === "done") notify("영상이 완성됐어요", j.topic);
+        if (j.status === "done") toast("영상이 완성됐어요");
         await load();
         if (j.status === "failed") $("#prog").textContent = `멈췄어요: ${(j.log || []).at(-1) || ""}`;
       }

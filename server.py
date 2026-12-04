@@ -2,7 +2,8 @@
 
   GET  /api/videos /api/video?slug= /api/jobs /api/variants /api/health
   POST /api/refs     {"topic"}                                     제미나이가 찾은 유튜브 조회수 상위 5개
-  POST /api/prepare  {"topic", "refs": [url], "minutes", "variant"} Paseo로 Claude 준비 에이전트 실행 (대본·그래픽·영상 수집)
+  POST /api/make     {"topic"?, "refs"?: [url], "minutes", "variant", "review"?}  버튼 한 번 → Paseo로 Claude 실행
+                     주제·참조 영상이 비면 알아서 고르고, 준비가 끝나면 이어서 렌더까지 (review=true 면 렌더 전에 멈춤)
   POST /api/render   {"slug"}                                      준비된 영상을 이 PC에서 렌더
 
 환경변수: MAKELONG_HOST(127.0.0.1) · MAKELONG_PORT(8773) · MAKELONG_PROVIDER(claude) · MAKELONG_MODE(auto | default)
@@ -24,7 +25,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 sys.path.insert(0, str(Path(__file__).parent / "tools"))
 import variant as variants  # noqa: E402
 from check import problems  # noqa: E402
-from common import JOBS, ROOT, SLUG_RE, VIDEOS, read_json, write_json  # noqa: E402
+from common import JOBS, LOCAL, ROOT, SLUG_RE, VIDEOS, read_json, write_json  # noqa: E402
 from job import ACTIVE, update  # noqa: E402
 from refs import find, video_id  # noqa: E402
 
@@ -49,7 +50,9 @@ def paseo(args, timeout=60):
         cmd = [exe]
     else:
         raise RuntimeError("paseo CLI를 찾지 못했습니다 (npm install -g @getpaseo/cli)")
-    r = subprocess.run(cmd + args, capture_output=True, timeout=timeout, encoding="utf-8", errors="replace", cwd=ROOT)
+    # 다른 Paseo 에이전트가 이 서버를 켰어도, 새 에이전트는 그쪽 작업 공간이 아니라 이 폴더에서 돌게 한다
+    env = {k: v for k, v in os.environ.items() if k not in ("PASEO_AGENT_ID", "PASEO_AGENT_CWD", "PASEO_WORKSPACE_ID")}
+    r = subprocess.run(cmd + args, capture_output=True, timeout=timeout, encoding="utf-8", errors="replace", cwd=ROOT, env=env)
     if r.returncode:
         raise RuntimeError((r.stderr or r.stdout).strip()[:600])
     return r.stdout
@@ -97,27 +100,23 @@ def new_job(**kw):
 def prepare(b):
     topic = " ".join(str(b.get("topic") or "").split())[:200]
     ids = list(dict.fromkeys(video_id(u) for u in b.get("refs") or [] if isinstance(u, str) and video_id(u)))[:3]
-    if not topic:
-        return 400, {"error": "주제를 적어 주세요"}
-    if not ids:
-        return 400, {"error": "참조 영상을 하나 이상 골라 주세요"}
-    minutes = b.get("minutes") if b.get("minutes") in MINUTES else 8
+    minutes = b.get("minutes") if b.get("minutes") in MINUTES else 5
     urls = [f"https://www.youtube.com/watch?v={i}" for i in ids]
     with lock:
-        if not b.get("force") and any(j.get("kind") == "prepare" and j["status"] in ACTIVE and not j.get("stale") for j in jobs()):
-            return 409, {"error": "이미 준비 중인 영상이 있습니다"}
+        if not b.get("force") and any(j["status"] in ACTIVE and not j.get("stale") for j in jobs()):
+            return 409, {"error": "이미 만들고 있는 영상이 있습니다"}
         want = b.get("variant") if isinstance(b.get("variant"), dict) else {}
         v = variants.pick({k: x for k, x in want.items() if isinstance(x, str)})
         v["voice_engine"] = "eleven" if b.get("eleven") is True else "edge"
-        job = new_job(kind="prepare", topic=topic, minutes=minutes, refs=urls, variant=v, variant_labels=variants.describe(v))
+        job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), topic=topic, minutes=minutes, refs=urls, variant=v, variant_labels=variants.describe(v))
     text = (ROOT / "prompts" / "prepare.md").read_text(encoding="utf-8")
     for k, x in {"JOB_ID": job["id"], "DATE": datetime.now().strftime("%Y-%m-%d"), "MINUTES": str(minutes), "CHARS": str(minutes * 370),
-                 "URLS": "\n".join(f"  - {u}" for u in urls), "URL_ARGS": " ".join(f'--url "{u}"' for u in urls),
-                 "GUIDE": variants.ANGLES[v["angle"]]["guide"], "VARIANT": variants.prompt_block(v), "TOPIC": topic}.items():
+                 "URLS": "\n".join(f"  - {u}" for u in urls) or "  - (자동 선정)",
+                 "GUIDE": variants.ANGLES[v["angle"]]["guide"], "VARIANT": variants.prompt_block(v), "TOPIC": topic or "(자동 선정)", "TMP": (LOCAL / "tmp" / job["id"]).as_posix()}.items():
         text = text.replace("{{" + k + "}}", x)
     try:
         out = paseo(["run", "--no-wait", "--json", "--provider", PROVIDER, *(["--mode", MODE] if MODE != "default" else []),
-                     "--title", f"makelong 준비 v{v['version']} · {topic[:40]}", "--label", "app=makelong", "--label", f"job={job['id']}",
+                     "--title", f"makelong 롱폼 v{v['version']} · {topic[:40] or '주제 자동 선정'}", "--label", "app=makelong", "--label", f"job={job['id']}",
                      "--cwd", str(ROOT), text], 90)
         info = json.loads(out[out.find("{"):]) if "{" in out else {}
         job = update(job["id"], agent_id=info.get("agentId") or info.get("id") or "")
@@ -149,6 +148,27 @@ def render(slug):
 
     threading.Thread(target=work, daemon=True).start()
     return 201, job
+
+
+def watch():
+    """준비가 끝난 자동 작업은 버튼을 기다리지 않고 바로 영상을 만든다."""
+    while True:
+        time.sleep(5)
+        try:
+            for f in JOBS.glob("*.json"):
+                j = read_json(f) or {}
+                if j.get("status") != "ready" or not j.get("auto") or j.get("root") != str(ROOT):
+                    continue
+                code, r = render(j.get("slug", ""))
+                if code == 409:  # 다른 영상을 만드는 중 → 차례를 기다린다
+                    break
+                update(j["id"], auto=False, status=None if code == 201 else "failed", note=None if code == 201 else r["error"])
+        except Exception as e:
+            print("자동 렌더 확인 실패:", e, flush=True)
+
+
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False  # 윈도우에서 서버 두 개가 같은 주소로 뜨지 않게
 
 
 def videos():
@@ -260,7 +280,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, find(topic))
             except Exception as e:
                 return self.send_json(502, {"error": str(e)[:300]})
-        if self.path == "/api/prepare":
+        if self.path == "/api/make":
             return self.send_json(*prepare(b))
         if self.path == "/api/render":
             return self.send_json(*render(str(b.get("slug") or "")))
@@ -269,5 +289,10 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     JOBS.mkdir(parents=True, exist_ok=True)
+    try:
+        srv = Server((HOST, PORT), Handler)
+    except OSError:
+        sys.exit(f"이미 켜져 있습니다 → http://localhost:{PORT}")
+    threading.Thread(target=watch, daemon=True).start()
     print(f"makelong → http://{'localhost' if HOST == '127.0.0.1' else HOST}:{PORT}")
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    srv.serve_forever()
