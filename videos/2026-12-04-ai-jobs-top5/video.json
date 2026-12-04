@@ -1,0 +1,431 @@
+{
+  "slug": "2026-12-04-ai-jobs-top5",
+  "date": "2026-12-04",
+  "topic": "인공지능이 바꾸는 일자리",
+  "title": "AI가 바꾸는 일자리 TOP 5, 1위는 사라진다던 그 직업",
+  "minutes": 3,
+  "variant": {
+    "version": 1,
+    "angle": "top",
+    "motion": "kinetic",
+    "music": "house",
+    "voice": "warm_f",
+    "route": "balance",
+    "accent": "#ffd400",
+    "accent2": "#ff3d00",
+    "seed": 5477,
+    "voice_engine": "edge"
+  },
+  "refs": [
+    {
+      "url": "https://www.youtube.com/watch?v=Ml0GdkTyqBE",
+      "learned": "순위 카운트다운으로 궁금증을 이어 가고, 순위마다 숫자 하나로 근거를 대고, 초반에 1위 답을 예고해 끝까지 보게 하는 구성"
+    }
+  ],
+  "scenes": [
+    {
+      "section": "오프닝",
+      "narration": "2016년 토론토의 한 무대. 인공지능의 대부 제프리 힌턴이 말합니다. 영상의학과 의사는 이제 그만 키워야 한다고. 5년이면 인공지능이 더 잘할 거라면서요.",
+      "graphic": {
+        "type": "quote",
+        "text": "영상의학과 의사는 이제 그만 키워라",
+        "by": "제프리 힌턴, 2016년 토론토",
+        "keyword": "그만",
+        "source": "Fortune · 뉴욕타임스"
+      },
+      "footage": {
+        "query": "lecture hall",
+        "clips": [
+          {
+            "id": "36199319",
+            "file": "clips/36199319.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/36199319/",
+            "sec": 13.9
+          }
+        ],
+        "rejected": [
+          "31575321"
+        ]
+      }
+    },
+    {
+      "narration": "10년이 지났습니다. 그 의사들은 어떻게 됐을까요? 답은 1위에 있습니다. 여러분이 하는 일도 이 안에 있을지 모릅니다. 인공지능이 바꾸는 일자리 다섯, 의외인 순서로 갑니다.",
+      "graphic": {
+        "type": "title",
+        "kicker": "AI가 바꾸는",
+        "text": "일자리 TOP 5",
+        "keyword": "TOP 5"
+      }
+    },
+    {
+      "section": "5위 고객 상담원",
+      "narration": "5위, 고객 상담원. 2024년 스웨덴 금융회사 클라르나가 발표합니다. 인공지능이 상담원 700명 몫을 하고 있다고.",
+      "graphic": {
+        "type": "counter",
+        "value": "700명",
+        "label": "AI 상담원이 맡았다는 몫",
+        "source": "클라르나 보도자료 (2024.2)"
+      }
+    },
+    {
+      "narration": "그런데 이듬해, 사람을 다시 뽑기 시작했습니다. 대표가 직접 인정했죠. 인공지능은 쌌지만 상담 품질이 떨어졌다고. 고객이 원하면 언제든 사람이 받아야 한다고요.",
+      "graphic": {
+        "type": "versus",
+        "a": {
+          "name": "AI 상담",
+          "value": "싸다"
+        },
+        "b": {
+          "name": "사람 상담",
+          "value": "다시 채용"
+        },
+        "source": "Entrepreneur (2025.5)"
+      },
+      "footage": {
+        "query": "call center",
+        "clips": [
+          {
+            "id": "5452720",
+            "file": "clips/5452720.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/5452720/",
+            "sec": 19.9
+          }
+        ]
+      }
+    },
+    {
+      "section": "4위 전기기사",
+      "narration": "4위, 전기기사. 인공지능은 구름 위에 살지 않습니다. 전기를 먹는 건물 안에 살죠. 그 건물의 전선은 누가 깔까요?",
+      "graphic": {
+        "type": "chapter",
+        "no": "4위",
+        "text": "전기기사",
+        "keyword": "전기기사"
+      },
+      "footage": {
+        "query": "electrician",
+        "clips": [
+          {
+            "id": "5090776",
+            "file": "clips/5090776.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/5090776/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "미국 노동통계국은 전기기사 일자리가 2035년까지 9% 늘 거라고 봅니다. 전체 직업 평균보다 훨씬 빠릅니다.",
+      "graphic": {
+        "type": "counter",
+        "value": "9%",
+        "label": "미국 전기기사 고용 증가 전망 (2025~2035)",
+        "source": "미국 노동통계국"
+      }
+    },
+    {
+      "section": "3위 농업 노동자",
+      "narration": "3위는 논밭에 있습니다. 세계경제포럼이 2030년까지 가장 많이 늘어날 거라고 본 일자리. 개발자일까요? 농업 노동자입니다.",
+      "graphic": {
+        "type": "title",
+        "kicker": "3위",
+        "text": "가장 많이 늘어날 일자리는?",
+        "keyword": "가장 많이"
+      },
+      "footage": {
+        "query": "farm workers",
+        "clips": [
+          {
+            "id": "27167353",
+            "file": "clips/27167353.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/27167353/",
+            "sec": 18.8
+          }
+        ]
+      }
+    },
+    {
+      "narration": "무려 3,500만 개. 기후변화에 대응하는 투자가 이 일을 키웁니다. 인공지능만 쳐다보면 놓치는 변화죠.",
+      "graphic": {
+        "type": "counter",
+        "value": "3,500만 개",
+        "label": "2030년까지 늘어날 농업 일자리 (전 세계)",
+        "source": "세계경제포럼 2025 일자리 보고서"
+      }
+    },
+    {
+      "section": "2위 신입사원",
+      "narration": "2위, 신입사원. 여기서는 웃기 어렵습니다. 4년 사이 한국의 청년 일자리가 28만 5천 개 줄었습니다.",
+      "graphic": {
+        "type": "chapter",
+        "no": "2위",
+        "text": "신입사원",
+        "keyword": "신입사원"
+      },
+      "footage": {
+        "query": "empty office",
+        "clips": [
+          {
+            "id": "5483205",
+            "file": "clips/5483205.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/5483205/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "같은 기간 50대 일자리는 23만 개 늘었고요. 사라진 청년 일자리는 대부분 인공지능의 영향을 많이 받는 업종에 있었습니다.",
+      "graphic": {
+        "type": "versus",
+        "a": {
+          "name": "청년 (15~29세)",
+          "value": "-28.5만 개"
+        },
+        "b": {
+          "name": "50대",
+          "value": "+23만 개"
+        },
+        "source": "한국은행 이슈노트 제2026-19호"
+      }
+    },
+    {
+      "narration": "한국은행은 인공지능만의 탓은 아니라고 말합니다. 이미 달라지던 채용을 더 빨리 밀어붙였다는 거죠. 첫 칸이 없는 사다리. 어디부터 올라가야 할까요?",
+      "graphic": {
+        "type": "title",
+        "text": "첫 칸이 없는 사다리",
+        "keyword": "첫 칸"
+      },
+      "footage": {
+        "query": "wooden ladder",
+        "clips": [
+          {
+            "id": "8821257",
+            "file": "clips/8821257.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/8821257/",
+            "sec": 20.0
+          }
+        ],
+        "rejected": [
+          "13684902"
+        ]
+      }
+    },
+    {
+      "section": "1위 영상의학과 의사",
+      "narration": "이제 1위. 힌턴이 그만 키우라던 영상의학과 의사입니다. 미국 메이오 클리닉에선 그 뒤로 55% 늘어, 400명을 넘었습니다.",
+      "graphic": {
+        "type": "counter",
+        "value": "55%",
+        "label": "메이오 클리닉 영상의학과 증가율",
+        "source": "뉴욕타임스 (2025.5)"
+      }
+    },
+    {
+      "narration": "인공지능이 먼저 훑고, 재고, 표시합니다. 마지막 판단은 의사가 하고요. 힌턴도 시점은 틀렸다고 인정했습니다. 방향은 맞다면서도요.",
+      "graphic": {
+        "type": "flow",
+        "title": "영상의학과에서 AI와 일하는 법",
+        "steps": [
+          "AI가 훑는다",
+          "AI가 표시한다",
+          "의사가 판단한다"
+        ]
+      },
+      "footage": {
+        "query": "doctor xray",
+        "clips": [
+          {
+            "id": "5453579",
+            "file": "clips/5453579.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/5453579/",
+            "sec": 11.6
+          }
+        ]
+      }
+    },
+    {
+      "section": "남는 이야기",
+      "narration": "사라진다던 일은 남았고, 든든하던 첫 칸은 흔들립니다. 직업 이름은 그대로인데, 그 안에서 내가 맡을 몫이 달라지고 있습니다.",
+      "graphic": {
+        "type": "list",
+        "title": "10년 뒤에 본 풍경",
+        "items": [
+          "사라진다던 일은 남았다",
+          "든든하던 첫 칸은 흔들린다",
+          "내가 맡을 몫이 달라진다"
+        ]
+      }
+    },
+    {
+      "narration": "여러분 일에서 끝까지 사람이 쥐고 있을 한 가지는 뭘까요? 댓글로 들려주세요. 구독하시면 다음 이야기도 함께합니다.",
+      "graphic": {
+        "type": "subscribe",
+        "text": "내 일에서 끝까지 남을 한 가지는?"
+      }
+    }
+  ],
+  "ref_graphics": [
+    {
+      "at": "00:05",
+      "original": "마부 vs 자동차 정비소 대립 구도",
+      "ours": "청년 vs 50대 일자리 증감 맞비교 (한국은행 수치)",
+      "scene": 10
+    },
+    {
+      "at": "03:10",
+      "original": "전공 일당 금액을 크게 띄운 숫자",
+      "ours": "전기기사 고용 증가 전망 9% 숫자 (미국 노동통계국)",
+      "scene": 6
+    },
+    {
+      "at": "00:20",
+      "original": "사라지는 일자리와 생기는 일자리 막대 비교",
+      "ours": "늘어날 농업 일자리 3,500만 개 숫자 하나로 바꿈",
+      "scene": 8
+    },
+    {
+      "at": "01:27",
+      "original": "전기 설비에서 데이터센터로 이어지는 흐름도",
+      "ours": "AI가 훑고 사람이 판단하는 영상의학과 업무 흐름도",
+      "scene": 13
+    }
+  ],
+  "description": "2016년, 영상의학과 의사는 그만 키우라는 말이 나왔습니다. 10년 뒤 그 직업은 어떻게 됐을까요?\n인공지능이 바꾸는 일자리 다섯 가지를 의외인 순서로 살펴봅니다.\n\n[자료]\n- Klarna 보도자료 (2024.2.27): https://www.klarna.com/international/press/klarna-ai-assistant-handles-two-thirds-of-customer-service-chats-in-its-first-month/\n- Entrepreneur: 클라르나 상담원 재채용 (2025.5): https://www.entrepreneur.com/business-news/klarna-ceo-reverses-course-by-hiring-more-humans-not-ai/491396\n- 미국 노동통계국: Electricians: https://www.bls.gov/ooh/construction-and-extraction/electricians.htm\n- 세계경제포럼 Future of Jobs Report 2025 (EY 게시본): https://www.ey.com/content/dam/ey-unified-site/ey-com/en-ie/events/documents/ey-wef-future-of-jobs-report-2025.pdf\n- 한국은행 이슈노트 제2026-19호: https://www.bok.or.kr/portal/bbs/P0002353/view.do?menuNo=200433&nttId=11063845\n- 한국은행 블로그: 청년 일자리 감소, 정말 AI 탓일까?: https://www.bok.or.kr/portal/bbs/B0000347/view.do?menuNo=201106&nttId=11064157\n- 뉴욕타임스 기사 전재 (웨슬리언대): 영상의학과와 AI: https://careercenter.wesleyan.edu/blog/2026/02/04/your-a-i-radiologist-will-not-be-with-you-soon/\n- Fortune: 힌턴의 2016년 토론토 발언: https://fortune.com/2026/05/04/godfather-of-ai-geoffrey-hinton-radiologists-future-of-work-tech-ai-job-anxiety/",
+  "hashtags": [
+    "#인공지능",
+    "#일자리",
+    "#AI",
+    "#직업",
+    "#미래직업"
+  ],
+  "sources": [
+    {
+      "title": "Klarna 보도자료 (2024.2.27)",
+      "url": "https://www.klarna.com/international/press/klarna-ai-assistant-handles-two-thirds-of-customer-service-chats-in-its-first-month/"
+    },
+    {
+      "title": "Entrepreneur: 클라르나 상담원 재채용 (2025.5)",
+      "url": "https://www.entrepreneur.com/business-news/klarna-ceo-reverses-course-by-hiring-more-humans-not-ai/491396"
+    },
+    {
+      "title": "미국 노동통계국: Electricians",
+      "url": "https://www.bls.gov/ooh/construction-and-extraction/electricians.htm"
+    },
+    {
+      "title": "세계경제포럼 Future of Jobs Report 2025 (EY 게시본)",
+      "url": "https://www.ey.com/content/dam/ey-unified-site/ey-com/en-ie/events/documents/ey-wef-future-of-jobs-report-2025.pdf"
+    },
+    {
+      "title": "한국은행 이슈노트 제2026-19호",
+      "url": "https://www.bok.or.kr/portal/bbs/P0002353/view.do?menuNo=200433&nttId=11063845"
+    },
+    {
+      "title": "한국은행 블로그: 청년 일자리 감소, 정말 AI 탓일까?",
+      "url": "https://www.bok.or.kr/portal/bbs/B0000347/view.do?menuNo=201106&nttId=11064157"
+    },
+    {
+      "title": "뉴욕타임스 기사 전재 (웨슬리언대): 영상의학과와 AI",
+      "url": "https://careercenter.wesleyan.edu/blog/2026/02/04/your-a-i-radiologist-will-not-be-with-you-soon/"
+    },
+    {
+      "title": "Fortune: 힌턴의 2016년 토론토 발언",
+      "url": "https://fortune.com/2026/05/04/godfather-of-ai-geoffrey-hinton-radiologists-future-of-work-tech-ai-job-anxiety/"
+    }
+  ],
+  "notes": [
+    "제미나이·메타 AI 초안의 직업과 수치는 출처를 확인하지 못해 쓰지 않고, 카운트다운 구성만 살려 새로 썼다.",
+    "WEF 공식 사이트가 자동 접근을 막아 EY가 공개한 같은 보고서 PDF에서 확인했다.",
+    "메이오 클리닉 수치는 2025년 5월 뉴욕타임스 기사 기준이다."
+  ],
+  "estimate": 172.0,
+  "render": {
+    "duration": 171.97,
+    "size": "1920x1080",
+    "timeline": [
+      {
+        "start": 0.0,
+        "end": 13.966666666666667
+      },
+      {
+        "start": 13.966666666666667,
+        "end": 29.266666666666666
+      },
+      {
+        "start": 29.266666666666666,
+        "end": 39.8
+      },
+      {
+        "start": 39.8,
+        "end": 54.13333333333333
+      },
+      {
+        "start": 54.13333333333333,
+        "end": 64.33333333333333
+      },
+      {
+        "start": 64.33333333333333,
+        "end": 74.23333333333333
+      },
+      {
+        "start": 74.23333333333333,
+        "end": 85.86666666666666
+      },
+      {
+        "start": 85.86666666666666,
+        "end": 94.43333333333334
+      },
+      {
+        "start": 94.43333333333334,
+        "end": 104.3
+      },
+      {
+        "start": 104.3,
+        "end": 113.9
+      },
+      {
+        "start": 113.9,
+        "end": 126.6
+      },
+      {
+        "start": 126.6,
+        "end": 138.06666666666666
+      },
+      {
+        "start": 138.06666666666666,
+        "end": 150.96666666666667
+      },
+      {
+        "start": 150.96666666666667,
+        "end": 160.53333333333333
+      },
+      {
+        "start": 160.53333333333333,
+        "end": 171.96666666666667
+      }
+    ],
+    "chapters": [
+      "00:00 오프닝",
+      "00:29 5위 고객 상담원",
+      "00:54 4위 전기기사",
+      "01:14 3위 농업 노동자",
+      "01:34 2위 신입사원",
+      "02:06 1위 영상의학과 의사",
+      "02:30 남는 이야기"
+    ],
+    "took": 337
+  },
+  "song": {
+    "title": "첫 칸",
+    "style": "Korean indie pop rock, warm female vocal, starts intimate with piano, builds to a driving hopeful chorus, live drums, 112 bpm",
+    "lyrics": "[Verse 1]\n불 꺼진 사무실에 의자 하나\n내 이름표는 아직 비어 있어\n사다리 앞에 한참을 서 있다\n첫 칸이 어디로 갔는지 물었어\n\n[Pre-Chorus]\n다들 사라질 거라 말했지\n그 말도 조금씩 틀렸지\n\n[Chorus]\n첫 칸이 없으면 내가 놓을게\n떨리는 손으로 하나씩 놓을게\n기계가 먼저 읽은 세상 위에\n마지막 한 줄은 내가 쓸게\n\n[Verse 2]\n누군가는 벽 뒤에 전선을 잇고\n누군가는 새벽 밭에 물을 대고\n어두운 사진 속 작은 점 하나\n끝까지 들여다보는 눈이 있어\n\n[Chorus]\n첫 칸이 없으면 내가 놓을게\n떨리는 손으로 하나씩 놓을게\n기계가 먼저 읽은 세상 위에\n마지막 한 줄은 내가 쓸게\n\n[Outro]\n올라와 여기 한 칸\n네 자리도 남겨 둘게",
+    "urls": [
+      "https://suno.com/song/b6772982-e924-4776-89db-96051b034d50",
+      "https://suno.com/song/ba80da2c-1647-461a-9d97-ded0bc441c61"
+    ],
+    "files": [
+      "2026-12-04 첫 칸.mp3"
+    ],
+    "gemini": "https://gemini.google.com/app/80bfaa292a458af9"
+  }
+}
