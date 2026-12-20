@@ -8,9 +8,11 @@
 import json
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from html import unescape
 
 import common  # noqa: F401  (콘솔 utf-8)
 from gemini import LITE, GeminiError, ask
@@ -27,6 +29,22 @@ def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Accept-Language": "ko"})
     with urllib.request.urlopen(req, timeout=25) as r:
         return r.read().decode("utf-8", "replace")
+
+
+def channel(url):
+    """채널 링크(@이름 · /channel/ · /c/ · /user/ · 스튜디오) → {id, name}. 채널 링크가 아니거나 없는 채널이면 None."""
+    m = re.match(r"(?:https?://)?(?:(?:www|m|studio)\.)?youtube\.com/(@[^/?#\s]+|(?:channel|c|user)/[^/?#\s]+)", url.strip())
+    if not m:
+        return None
+    try:
+        html = fetch("https://www.youtube.com/" + urllib.parse.quote(urllib.parse.unquote(m[1]), safe="/@"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+    cid = re.search(r'"externalId":"(UC[\w-]{22})"', html)
+    name = re.search(r'<meta property="og:title" content="([^"]*)"', html)
+    return {"id": cid[1], "name": unescape(name[1]) if name else cid[1]} if cid else None
 
 
 def seconds(txt):

@@ -2,8 +2,23 @@
 
   GET  /api/videos /api/video?slug= /api/jobs /api/variants /api/health
   POST /api/refs     {"topic"}                                     제미나이가 찾은 유튜브 조회수 상위 5개
-  POST /api/make     {"topic"?, "refs"?: [url], "minutes", "variant", "review"?}  버튼 한 번 → Paseo로 Claude 실행
+  POST /api/make     {"topic"?, "refs"?: [url], "minutes", "variant", "review"?, "meta"?: 붙여넣은 메타 AI 답}  버튼 한 번 → Paseo로 Claude 실행
                      주제·참조 영상이 비면 알아서 고르고, 준비가 끝나면 이어서 렌더까지 (review=true 면 렌더 전에 멈춤)
+                     "script" 를 주면 주제 대신 그 대본으로 만든다 (topic 은 제목 · prompts/script.md)
+                     "template": {"url", "aspects": [structure|pace|captions|look|footage|audio|tone], "strength": close|light, "note"}
+                       → 에이전트가 그 영상의 형식을 먼저 분석해 같은 틀로 만든다 (makeshort 의 숏폼 템플릿과 같은 방식)
+                     "materials": {"batch", "files": [{"file", "role": auto|use|style|content, "note"}], "links": [url], "brief"}
+                       → 올린 자료(템플릿·사진·영상·문서·링크)를 에이전트가 먼저 보고 기획서(research/plan.md)를 쓴 뒤 만든다
+                     "presenter": {"batch", "front", "face", "back", "name", "style": prompt|general|product, "amount": few|half|most, "ai", "consent"}
+                       → 인물 사진으로 강사를 만들어 화면에서 프롬프트·내용을 설명하게 한다 (tools/presenter.py)
+  POST /api/upload?batch=&name=   (본문 = 파일, Content-Type: application/octet-stream, X-Makelong-Upload: 1)  참고 자료·인물 사진 올리기
+  POST /api/cast/start   {"plan": {"meta": 3, "gemini": 2, "chatgpt": 1, "adot": 1}}   AI 강사 후보(20대 여성 가상 인물) 만들기 → {"set", "candidates"}
+  POST /api/cast/change  {"set", "id", "persona"?}   그 후보를 다른 인물로 다시 만들기
+  POST /api/cast/animate {"set", "id", "source": meta|gemini, "seconds"?}   그 후보를 짧게 움직이는 영상으로 (제미나이 720p 초당 약 0.07달러)
+  GET  /api/cast/all   지금까지 만든 강사 전부 (보관함) · POST /api/cast/delete {"set", "id"}   보관함에서 지우기
+  GET  /api/cast?set=   후보 상태 · GET /api/cast/img?set=&id=   후보 그림 (배경 뺀 것이 있으면 그것) · GET /api/cast/anim?set=&id=   움직이는 영상
+                     /api/make 의 "presenter": {"ai_cast": {"set", "id"}, ...} → 고른 AI 강사가 설명자로 나온다
+  POST /api/channel  {"url"}                                       유튜브 채널 링크 → 채널 id · 이름 (업로드 화면 열기용)
   POST /api/render   {"slug"}                                      준비된 영상을 이 PC에서 렌더
 
 환경변수: MAKELONG_HOST(127.0.0.1) · MAKELONG_PORT(8773) · MAKELONG_PROVIDER(claude) · MAKELONG_MODE(auto | default)
@@ -27,14 +42,24 @@ import variant as variants  # noqa: E402
 from check import problems  # noqa: E402
 from common import JOBS, LOCAL, ROOT, SLUG_RE, VIDEOS, read_json, write_json  # noqa: E402
 from job import ACTIVE, update  # noqa: E402
-from refs import find, video_id  # noqa: E402
+from refs import channel, find, video_id  # noqa: E402
 
 HOST = os.environ.get("MAKELONG_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MAKELONG_PORT", "8773"))
 PROVIDER = os.environ.get("MAKELONG_PROVIDER", "claude")
 MODE = os.environ.get("MAKELONG_MODE", "auto")  # 결제가 아니면 묻지 않고 진행 (사용자 지시 2026-12-01). default = 매번 허가
 MINUTES = (3, 5, 8, 12, 15)
-PUBLIC = re.compile(r"^/(?:|index\.html|video\.html|favicon\.ico|assets/[\w.-]+|docs/[\w.-]+|videos/[\w-]+/(?:final\.mp4|thumb\.jpg|captions\.srt|stills/s\d+\.jpg))$")
+PUBLIC = re.compile(r"^/(?:|index\.html|video\.html|favicon\.ico|assets/[\w.-]+|docs/[\w.-]+|videos/[\w-]+/(?:final\.mp4|thumb\.jpg|captions\.srt|stills/s\d+\.jpg|presenter/[\w-]+\.png))$")
+UPLOADS = LOCAL / "uploads"  # 만들기 전에 올린 자료 → 만들기를 누르면 작업 폴더(tmp/<job>)로 옮긴다
+BATCH_RE = re.compile(r"^[a-z0-9]{12,32}$")
+FILE_KINDS = {
+    "image": {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"},
+    "video": {".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"},
+    "audio": {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"},
+    "doc": {".pdf", ".txt", ".md", ".docx", ".pptx", ".xlsx", ".csv", ".json", ".hwpx", ".hwp", ".srt"},
+}
+MAX_FILE = 2 << 30  # 한 파일 2GB
+ROLES = {"auto": "자동 판단", "use": "영상에 직접 사용", "style": "스타일·템플릿 참고", "content": "내용 자료"}
 lock = threading.Lock()
 rendering = set()  # 이 서버가 지금 렌더 중인 작업 id
 
@@ -97,26 +122,505 @@ def new_job(**kw):
     return job
 
 
+# 롱폼 템플릿 링크 — makeshort 의 숏폼 템플릿과 같은 방식. 에이전트가 영상을 보고 '형식'만 분석해 따른다
+TEMPLATE_KINDS = [
+    (("youtube.com", "youtu.be"), "유튜브 영상"), (("vimeo.com",), "비메오"), (("tiktok.com",), "틱톡"), (("instagram.com",), "인스타그램"),
+    (("facebook.com", "fb.watch"), "페이스북"), (("canva.com",), "캔바 템플릿"), (("capcut.com",), "캡컷 템플릿"),
+]
+TEMPLATE_ASPECTS = {
+    "structure": "오프닝·챕터 구성 — 첫 30초 훅 방식, 챕터 수와 순서(장별 역할), 중간 재몰입 장치, 끝맺음·CTA 위치 → 이야기 형식(angle)보다 우선",
+    "pace": "길이·장면 속도 — 전체 길이, 장면(컷) 평균 길이, 챕터당 길이 → 목표 분(3·5·8·12·15 중 가까운 값)과 장면 수",
+    "captions": "자막·화면 글자 — 위치, 크기, 한 줄 글자 수, 강조색·키워드 강조, 챕터 제목 카드 모양",
+    "look": "색감·그래픽·전환 — 배경 톤, 강조색 2개, 차트·도표 모양, 장면 전환 효과 → 가장 가까운 motion 프리셋과 accent/accent2",
+    "footage": "실사·그래픽 비율 — 실사 영상과 전면 그래픽 장면의 비율, 실사 종류(풍경·사람·사물) → 가장 가까운 route 프리셋",
+    "audio": "음악·효과음 분위기 — 장르, 템포(bpm 추정), 음악이 깔리는 구간, 효과음 빈도 → 가장 가까운 music 프리셋 (원곡·음원은 쓰지 않음)",
+    "tone": "말투·내레이션 — 말 속도, 존댓말/반말, 텐션, 남/여 → 가장 가까운 voice 프리셋",
+}
+TEMPLATE_DEFAULT = ["structure", "pace", "captions", "look"]
+
+
+def check_template(t):
+    """사이트에서 받은 템플릿 선택값을 검사·정리한다. (정리된 dict, 오류 문구)."""
+    from ipaddress import ip_address
+    if not t:
+        return None, None
+    if not isinstance(t, dict):
+        return None, "템플릿 형식이 잘못됐어요"
+    url = str(t.get("url") or "").strip()[:500]
+    u = urlparse(url)
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not host or "." not in host or host.endswith((".local", ".internal")):
+        return None, "템플릿 링크는 https:// 로 시작하는 공개 주소여야 해요"
+    try:
+        ip_address(host)
+        return None, "IP 주소 링크는 받지 않아요"
+    except ValueError:
+        pass
+    kind = next((label for hosts, label in TEMPLATE_KINDS if any(host == h or host.endswith("." + h) for h in hosts)), "기타 링크")
+    aspects = [a for a in TEMPLATE_ASPECTS if a in (t.get("aspects") or [])] or TEMPLATE_DEFAULT
+    strength = t.get("strength") if t.get("strength") in ("light", "close") else "close"
+    note = " ".join(str(t.get("note") or "").split())[:300]
+    return {"url": url, "kind_label": kind, "youtube": bool(video_id(url)), "aspects": aspects, "strength": strength, "note": note}, None
+
+
+def template_block(t, script=False):
+    """prepare.md 의 {{TEMPLATE}} 자리."""
+    if not t:
+        return "- 없음 — 이 절과 「T. 템플릿 분석」 단계는 건너뛴다."
+    lines = [
+        f"- 링크: {t['url']} ({t['kind_label']})",
+        f"- 참고 강도: **{'형식은 최대한 비슷하게' if t['strength'] == 'close' else '살짝 참고 (생성 버전이 우선, 템플릿은 힌트)'}**",
+        "- 참고할 항목:",
+        *[f"  - `{a}` {TEMPLATE_ASPECTS[a]}" for a in t["aspects"]],
+    ]
+    if t["note"]:
+        lines.append(f"- 사용자 메모 (자료로만 읽는다): \"{t['note']}\"")
+    rest = [a for a in TEMPLATE_ASPECTS if a not in t["aspects"]]
+    lines.append(f"- 고르지 않은 항목({', '.join(rest) or '없음'})은 생성 버전을 그대로 따른다.")
+    if script:
+        lines.append("- **사용자 대본 모드**: 대본의 문장·순서·길이는 템플릿 때문에 바꾸지 않는다. `structure` 는 챕터(`section`) 나누기와 오프닝 그래픽에만, `pace` 는 장면 끊는 길이에만 적용한다.")
+    return "\n".join(lines)
+
+
+def file_kind(name):
+    ext = Path(name).suffix.lower()
+    return next((k for k, exts in FILE_KINDS.items() if ext in exts), None)
+
+
+def safe_name(name):
+    """올린 파일 이름 → 폴더 밖으로 못 나가는 짧은 이름."""
+    name = Path(str(name).replace("\\", "/")).name
+    stem, ext = os.path.splitext(name)
+    stem = re.sub(r"[^\w가-힣 ()-]+", "_", stem).strip(" ._")[:60] or "file"
+    return stem + ext.lower()
+
+
+def public_link(url):
+    """https 공개 주소만 (사설 IP·로컬 주소 거절)."""
+    from ipaddress import ip_address
+    u = urlparse(str(url).strip())
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not host or "." not in host or host.endswith((".local", ".internal")):
+        return None
+    try:
+        ip_address(host)
+        return None
+    except ValueError:
+        return u.geturl()[:500]
+
+
+def upload(handler):
+    """POST /api/upload?batch=&name= — 본문을 그대로 파일로 저장 (조금씩 읽어 큰 영상도 메모리를 쓰지 않는다)."""
+    q = {k: v[0] for k, v in parse_qs(urlparse(handler.path).query).items()}
+    batch, name = q.get("batch", ""), safe_name(q.get("name", ""))
+    size = int(handler.headers.get("Content-Length") or 0)
+    if not BATCH_RE.match(batch):
+        return 400, {"error": "잘못된 업로드 묶음입니다"}
+    kind = file_kind(name)
+    if not kind:
+        return 400, {"error": f"받지 않는 파일 형식이에요: {Path(name).suffix or name}"}
+    if not 0 < size <= MAX_FILE:
+        return 413, {"error": "파일은 2GB까지 올릴 수 있어요"}
+    folder = UPLOADS / batch
+    folder.mkdir(parents=True, exist_ok=True)
+    dest, k = folder / name, 1
+    while dest.exists():  # 같은 이름이면 번호를 붙인다
+        k += 1
+        dest = folder / f"{Path(name).stem} ({k}){Path(name).suffix}"
+    part = dest.with_name(dest.name + ".part")
+    left = size
+    try:
+        with open(part, "wb") as f:
+            while left > 0 and (chunk := handler.rfile.read(min(1 << 20, left))):
+                f.write(chunk)
+                left -= len(chunk)
+        if left:
+            raise ConnectionError("업로드가 중간에 끊겼어요")
+        os.replace(part, dest)
+    except Exception as e:
+        part.unlink(missing_ok=True)
+        return 400, {"error": str(e)[:200]}
+    return 201, {"file": dest.name, "name": name, "size": size, "kind": kind}
+
+
+def uploaded(batch, name):
+    """올린 파일 경로 (없거나 이상하면 None)."""
+    if not BATCH_RE.match(str(batch or "")) or not isinstance(name, str) or safe_name(name) != name:
+        return None
+    fp = UPLOADS / batch / name
+    return fp if fp.is_file() else None
+
+
+def check_materials(m):
+    """참고 자료 선택값 → (정리된 dict, 오류). 파일은 아직 옮기지 않는다."""
+    if not m:
+        return None, None
+    if not isinstance(m, dict):
+        return None, "참고 자료 형식이 잘못됐어요"
+    files = []
+    for f in (m.get("files") or [])[:40]:
+        if not isinstance(f, dict):
+            continue
+        fp = uploaded(m.get("batch"), f.get("file"))
+        if not fp:
+            return None, f"올린 파일을 찾지 못했어요: {f.get('file')} (다시 올려 주세요)"
+        files.append({"file": fp.name, "path": fp, "kind": file_kind(fp.name), "size": fp.stat().st_size,
+                      "role": f.get("role") if f.get("role") in ROLES else "auto", "note": " ".join(str(f.get("note") or "").split())[:300]})
+    links = []
+    for u in (m.get("links") or [])[:20]:
+        if not str(u).strip():
+            continue
+        ok = public_link(u)
+        if not ok:
+            return None, f"링크는 https:// 로 시작하는 공개 주소여야 해요: {str(u)[:80]}"
+        links.append({"url": ok, "youtube": bool(video_id(ok))})
+    brief = str(m.get("brief") or "").strip()[:5000]
+    if not (files or links or brief):
+        return None, None
+    return {"files": files, "links": links, "brief": brief}, None
+
+
+PRESENTER_STYLES = {"prompt": "프롬프트·AI 도구 강의 — 프롬프트를 화면에 띄우고 한 줄씩 풀어 설명", "general": "일반 설명 강의 — 개념·방법을 칠판처럼 정리하며 설명",
+                    "product": "제품·서비스 소개 — 기능을 하나씩 보여 주며 설명"}
+PRESENTER_AMOUNTS = {"few": "조금 — 오프닝·챕터 시작·마무리에만 (전체 장면의 20% 안팎)", "half": "절반쯤 — 설명 장면 위주 (40~60%)",
+                     "most": "대부분 — 강의 영상처럼 거의 모든 장면 (70% 이상, 실사·전면 그래픽 장면은 작은 화면으로)"}
+
+
+def check_presenter(p):
+    if not p:
+        return None, None
+    if not isinstance(p, dict):
+        return None, "강사 설정 형식이 잘못됐어요"
+    base = {"name": " ".join(str(p.get("name") or "").split())[:30], "style": p.get("style") if p.get("style") in PRESENTER_STYLES else "prompt",
+            "ai": p.get("ai") is True}
+    if isinstance(p.get("ai_cast"), dict):  # 사이트에서 고른 AI 가상 강사
+        sid, cid = p["ai_cast"].get("set"), p["ai_cast"].get("id")
+        m = cast_read(sid) or {}
+        c = next((x for x in m.get("candidates", []) if x["id"] == cid and x["status"] == "ok"), None)
+        fp = cast_file(sid, cid, cut=False)
+        if not c or not fp:
+            return None, "고른 AI 강사를 찾지 못했어요. 후보에서 다시 선택해 주세요"
+        mov = CAST / sid / f"{cid}_anim.webm"
+        return {**base, "photos": {"front": fp}, "amount": p.get("amount") if p.get("amount") in PRESENTER_AMOUNTS else "most",
+                "virtual": {"source": CAST_SOURCES[c["source"]], "persona": c["persona"]},
+                **({"move": mov} if (c.get("anim") or {}).get("status") == "ok" and mov.is_file() else {})}, None
+    photos = {}
+    for slot in ("front", "face", "back"):
+        if p.get(slot):
+            fp = uploaded(p.get("batch"), p[slot])
+            if not fp or file_kind(fp.name) != "image":
+                return None, f"강사 사진({ {'front': '정면', 'face': '얼굴', 'back': '뒷모습'}[slot] })을 다시 올려 주세요"
+            photos[slot] = fp
+    if not photos:
+        return None, None
+    if not (photos.get("front") or photos.get("face")):
+        return None, "강사 사진은 정면이나 얼굴 사진이 꼭 있어야 해요"
+    if p.get("consent") is not True:
+        return None, "강사 사진의 인물이 본인이거나 사용 허락을 받았는지 확인해 주세요"
+    return {"photos": photos, "name": " ".join(str(p.get("name") or "").split())[:30],
+            "style": p.get("style") if p.get("style") in PRESENTER_STYLES else "prompt",
+            "amount": p.get("amount") if p.get("amount") in PRESENTER_AMOUNTS else "half", "ai": p.get("ai") is True}, None
+
+
+def move_inputs(job_id, mats, cast):
+    """올린 파일을 작업 폴더로 옮기고, 지시서에 넣을 경로로 바꾼다."""
+    tmp = LOCAL / "tmp" / job_id
+    if cast:  # 먼저 복사 — 같은 사진을 자료로도 올렸으면 아래에서 옮겨 가므로
+        (tmp / "presenter").mkdir(parents=True, exist_ok=True)
+        for slot, fp in list(cast["photos"].items()):
+            dest = tmp / "presenter" / f"{slot}{fp.suffix.lower()}"
+            shutil.copyfile(fp, dest)
+            cast["photos"][slot] = dest.as_posix()
+        if cast.get("move"):  # 움직이는 AI 강사 영상
+            shutil.copyfile(cast["move"], tmp / "presenter" / "move.webm")
+            cast["move"] = (tmp / "presenter" / "move.webm").as_posix()
+    if mats:
+        (tmp / "materials").mkdir(parents=True, exist_ok=True)
+        for f in mats["files"]:
+            dest = tmp / "materials" / f["file"]
+            shutil.move(str(f.pop("path")), dest)
+            f["path"] = dest.as_posix()
+        if mats["brief"]:
+            (tmp / "materials" / "_brief.md").write_text(mats["brief"], encoding="utf-8")
+
+
+def size_label(n):
+    return f"{n / (1 << 30):.1f}GB" if n >= 1 << 30 else f"{n / (1 << 20):.1f}MB" if n >= 1 << 20 else f"{max(1, n >> 10)}KB"
+
+
+def materials_block(m):
+    """prepare.md 의 {{MATERIALS}} 자리."""
+    if not m:
+        return "- 없음 — 이 절과 「M. 참고 자료 분석과 종합 기획」 단계는 건너뛴다."
+    kinds = {"image": "사진", "video": "영상", "audio": "소리", "doc": "문서"}
+    lines = []
+    if m["brief"]:
+        lines.append(f"- **사용자 기획 요청** (`_brief.md` 에도 있음 · 기획의 최우선 기준):\n  > " + m["brief"].replace("\n", "\n  > "))
+    if m["files"]:
+        lines.append(f"- 파일 {len(m['files'])}개 (`{{{{TMP}}}}/materials/`):")
+        lines += [f"  - `{f['file']}` {kinds[f['kind']]} · {size_label(f['size'])} · 쓰임: **{ROLES[f['role']]}**" + (f" · 메모: \"{f['note']}\"" if f["note"] else "") for f in m["files"]]
+    if m["links"]:
+        lines.append("- 링크:")
+        lines += [f"  - {x['url']}{' (유튜브)' if x['youtube'] else ''}" for x in m["links"]]
+    return "\n".join(lines)
+
+
+def presenter_block(c):
+    """prepare.md 의 {{PRESENTER}} 자리."""
+    if not c:
+        return "- 없음 — 이 절과 「P. 강사 만들기」 단계는 건너뛴다. 장면에 `presenter` 를 넣지 않는다."
+    names = {"front": "정면", "face": "얼굴", "back": "뒷모습"}
+    if c.get("virtual"):
+        vt = c["virtual"]
+        return "\n".join([
+            f"- **AI 가상 강사** — {vt['source']}로 만든 20대 여성 가상 인물(실존 인물 아님 · {CAST_PERSONAS[vt['persona']]} 이미지). 사진: 정면 `{c['photos']['front']}` (초록 배경 · presenter.py 가 바로 배경을 뺀다)",
+            f"- 강사 이름: {c['name'] or '(없음 — 이름 자막을 넣지 않는다)'}",
+            f"- 강의 형식: `{c['style']}` {PRESENTER_STYLES[c['style']]}",
+            f"- 출연 비중: `{c['amount']}` {PRESENTER_AMOUNTS[c['amount']]}",
+            f"- AI 포즈 만들기: {'**예** — `--ai` (이 정면 사진을 참고로 같은 인물의 포즈를 만든다 · 장당 약 0.04달러 · 사용자가 허락함)' if c['ai'] else '아니오 — 정면 사진 하나로만 (`--ai` 를 붙이지 않는다)'}",
+            *([f"- **움직이는 강사 영상** `{c['move']}` (배경 뺀 왕복 반복 영상 · 사용자가 미리 만들어 고름) — presenter.py 에 `--move \"{c['move']}\"` 를 붙이면 `move` 포즈가 된다. "
+               "`stage`·`full` 장면의 기본 포즈를 `move` 로 하고, 손짓이 필요한 문장만 정지 포즈(`[\"move\", \"point\"]` 처럼)를 섞는다. `pip` 은 정지 포즈만 쓴다."] if c.get("move") else []),
+            "- **이 강사가 영상의 설명자(진행자)다.** 오프닝은 `full` 로 인사하고(이름이 있으면 소개), 설명 장면은 대부분 `stage`, 숫자·실사 장면은 `pip`, 마무리 인사는 `full`. 내레이션은 이 강사가 시청자에게 직접 말하는 1인칭 해요체로 쓴다(템플릿 `tone` 이 있으면 그쪽). 목소리는 서버가 20대 여성 목소리로 맞춰 두었으니 바꾸지 않는다.",
+            "- 가상 인물이지만 실존 인물인 척(실명·경력·소속 사칭)하지 않는다. 직업 이미지는 옷차림 분위기일 뿐, 의료·투자 같은 전문 조언을 그 직업의 권위로 하지 않는다.",
+        ])
+    return "\n".join([
+        "- 사진: " + " · ".join(f"{names[k]} `{v}`" for k, v in c["photos"].items()) + (" (뒷모습 없음)" if "back" not in c["photos"] else ""),
+        f"- 강사 이름: {c['name'] or '(없음 — 이름 자막을 넣지 않는다)'}",
+        f"- 강의 형식: `{c['style']}` {PRESENTER_STYLES[c['style']]}",
+        f"- 출연 비중: `{c['amount']}` {PRESENTER_AMOUNTS[c['amount']]}",
+        f"- AI 포즈 만들기: {'**예** — `--ai` (제미나이 이미지, 장당 약 0.04달러 · 사용자가 허락함)' if c['ai'] else '아니오 — 올린 사진만 쓴다 (`--ai` 를 붙이지 않는다)'}",
+        "- 사용자가 '본인이거나 사용 허락을 받은 인물'이라고 확인했다.",
+    ])
+
+
+# ───────────── AI 강사 후보 ─────────────
+CAST = LOCAL / "cast"
+SET_RE = re.compile(r"^[a-z0-9]{8,32}$")
+CID_RE = re.compile(r"^c\d{1,2}$")
+CAST_SOURCES = {"meta": "메타AI", "gemini": "제미나이", "chatgpt": "ChatGPT", "adot": "에이닷올"}
+CAST_PERSONAS = {"anchor": "아나운서", "idol": "걸그룹", "athlete": "스포츠 선수", "racing": "레이싱 모델", "medical": "의료인"}
+CAST_VOICE = {"anchor": "warm_f", "medical": "warm_f", "idol": "bright_f", "athlete": "bright_f", "racing": "bright_f"}
+cast_lock = threading.Lock()  # 후보 목록 파일
+ego_lock = threading.Lock()  # ego 브라우저는 한 번에 하나씩
+
+
+def cast_read(sid):
+    return read_json(CAST / sid / "cast.json") if SET_RE.match(str(sid or "")) else None
+
+
+def cast_update(sid, cid, **kw):
+    with cast_lock:
+        m = cast_read(sid)
+        for c in m["candidates"]:
+            if c["id"] == cid:
+                c.update(kw)
+        write_json(CAST / sid / "cast.json", m)
+        return m
+
+
+def cast_run(sid, cid):
+    """후보 하나 만들기 (스레드). 메타·ChatGPT·에이닷올은 ego 브라우저라 차례대로."""
+    c = next(x for x in cast_read(sid)["candidates"] if x["id"] == cid)
+    gate = ego_lock if c["source"] != "gemini" else threading.Lock()
+    with gate:
+        res = {}
+        for attempt in range(2 if c["source"] == "chatgpt" else 1):  # ChatGPT 는 첫 화면이 가끔 로그아웃으로 떠서 한 번 더
+            cast_update(sid, cid, status="making", error="")
+            try:
+                r = subprocess.run([sys.executable, str(ROOT / "tools/cast.py"), "gen", "--source", c["source"], "--persona", c["persona"],
+                                    "--out", str(CAST / sid / cid), "--seed", uuid.uuid4().hex], capture_output=True, encoding="utf-8", errors="replace",
+                                   cwd=ROOT / "tools", timeout=600, env={**os.environ, "PYTHONUTF8": "1"})
+                line = (r.stdout.strip().splitlines() or ["{}"])[-1]
+                res = json.loads(line) if line.startswith("{") else {"ok": False, "error": (r.stderr or r.stdout)[-300:]}
+            except Exception as e:
+                res = {"ok": False, "error": str(e)[:300]}
+            if res.get("ok") or "로그인 필요" in str(res.get("error")):
+                break
+    cast_update(sid, cid, status="ok" if res.get("ok") else "failed", error="" if res.get("ok") else res.get("error", "실패"),
+                cut=bool(res.get("cut")), v=int(time.time()), prompt=res.get("prompt", ""), chat=res.get("chat", ""))
+
+
+def cast_start(b):
+    plan = b.get("plan") if isinstance(b.get("plan"), dict) else {}
+    counts = {s: max(0, min(5, int(plan.get(s) or 0))) for s in CAST_SOURCES if str(plan.get(s) or 0).isdigit()}
+    if not 1 <= sum(counts.values()) <= 12:
+        return 400, {"error": "후보는 1~12명까지 만들 수 있어요"}
+    sid = uuid.uuid4().hex[:12]
+    order = list(CAST_PERSONAS)
+    k0 = int(time.time()) % len(order)
+    cands = []
+    for src, n in counts.items():
+        for _ in range(n):
+            cands.append({"id": f"c{len(cands) + 1}", "source": src, "persona": order[(k0 + len(cands)) % len(order)], "status": "queued", "v": 0})
+    (CAST / sid).mkdir(parents=True, exist_ok=True)
+    write_json(CAST / sid / "cast.json", {"set": sid, "created": datetime.now().isoformat(timespec="seconds"), "candidates": cands})
+    for c in cands:
+        threading.Thread(target=cast_run, args=(sid, c["id"]), daemon=True).start()
+    return 201, cast_read(sid)
+
+
+def cast_change(b):
+    sid, cid = str(b.get("set") or ""), str(b.get("id") or "")
+    m = cast_read(sid)
+    c = next((x for x in (m or {}).get("candidates", []) if x["id"] == cid), None) if CID_RE.match(cid) else None
+    if not c:
+        return 404, {"error": "없는 후보예요. 후보를 다시 만들어 주세요"}
+    if c["status"] in ("queued", "making"):
+        return 409, {"error": "아직 만드는 중이에요"}
+    persona = b.get("persona") if b.get("persona") in CAST_PERSONAS else c["persona"]
+    if (c.get("anim") or {}).get("status") == "making":
+        return 409, {"error": "아직 움직이는 영상을 만드는 중이에요"}
+    if c["status"] != "ok":  # 못 만든 칸은 그 자리에서 다시
+        cast_update(sid, cid, status="queued", persona=persona, error="", anim=None)
+        threading.Thread(target=cast_run, args=(sid, cid), daemon=True).start()
+        return 202, cast_read(sid)
+    # 다 만든 강사는 보관함에 남기고, 그 자리에 새 칸을 만든다 (다음에도 고를 수 있게)
+    with cast_lock:
+        m = cast_read(sid)
+        ids = {int(x["id"][1:]) for x in m["candidates"]}
+        new = next((f"c{k}" for k in range(1, 100) if k not in ids), None)
+        if not new:
+            return 409, {"error": "이 목록에서는 더 바꿀 수 없어요. 후보를 새로 만들어 주세요"}
+        k = next(i for i, x in enumerate(m["candidates"]) if x["id"] == cid)
+        old = m["candidates"].pop(k)
+        old["replaced"] = new
+        m["candidates"].insert(k, {"id": new, "source": old["source"], "persona": persona, "status": "queued", "v": 0})
+        m["candidates"].append(old)
+        write_json(CAST / sid / "cast.json", m)
+    threading.Thread(target=cast_run, args=(sid, new), daemon=True).start()
+    return 202, cast_read(sid)
+
+
+def cast_all():
+    """지금까지 만든 강사 전부 (보관함) — 최근 것부터."""
+    out = []
+    for f in CAST.glob("*/cast.json") if CAST.is_dir() else []:
+        m = read_json(f) or {}
+        for c in m.get("candidates", []):
+            if c.get("status") == "ok" and not c.get("deleted") and cast_file(m.get("set"), c["id"], cut=False):
+                out.append({**{k: v for k, v in c.items() if k != "prompt"}, "set": m["set"], "created": m.get("created", "")})
+    out.sort(key=lambda c: max(c.get("v") or 0, (c.get("anim") or {}).get("v") or 0), reverse=True)
+    return {"candidates": out[:120]}
+
+
+def cast_delete(b):
+    """보관함에서 지우기 — 그림·움직이는 영상 파일도 지운다."""
+    sid, cid = str(b.get("set") or ""), str(b.get("id") or "")
+    m = cast_read(sid)
+    c = next((x for x in (m or {}).get("candidates", []) if x["id"] == cid), None) if CID_RE.match(cid) else None
+    if not c:
+        return 404, {"error": "없는 강사예요"}
+    if c["status"] in ("queued", "making") or (c.get("anim") or {}).get("status") == "making":
+        return 409, {"error": "아직 만드는 중이에요"}
+    for name in (f"{cid}.png", f"{cid}_cut.png", f"{cid}_anim.mp4", f"{cid}_anim.webm"):
+        (CAST / sid / name).unlink(missing_ok=True)
+    cast_update(sid, cid, deleted=True, status="deleted")
+    return 200, {"ok": True}
+
+
+ANIM_SOURCES = {"meta": "메타AI", "gemini": "제미나이"}
+
+
+def cast_animate(b):
+    """고른 후보를 짧게 움직이는 영상으로 (메타AI = ego 브라우저 · 제미나이 = Omni API 유료)."""
+    sid, cid, src = str(b.get("set") or ""), str(b.get("id") or ""), b.get("source")
+    m = cast_read(sid)
+    c = next((x for x in (m or {}).get("candidates", []) if x["id"] == cid), None) if CID_RE.match(cid) else None
+    if not c or c["status"] != "ok":
+        return 404, {"error": "다 만들어진 후보를 골라 주세요"}
+    if src not in ANIM_SOURCES:
+        return 400, {"error": "움직일 AI 를 골라 주세요 (메타AI · 제미나이)"}
+    if (c.get("anim") or {}).get("status") == "making":
+        return 409, {"error": "이미 움직이는 영상을 만드는 중이에요"}
+    sec = b.get("seconds") if isinstance(b.get("seconds"), int) and 3 <= b["seconds"] <= 10 else 5
+    cast_update(sid, cid, anim={"status": "making", "source": src, "seconds": sec, "error": "", "v": 0})
+    threading.Thread(target=cast_animate_run, args=(sid, cid, src, sec), daemon=True).start()
+    return 202, cast_read(sid)
+
+
+def cast_animate_run(sid, cid, src, sec):
+    c = next(x for x in cast_read(sid)["candidates"] if x["id"] == cid)
+    cmd = [sys.executable, str(ROOT / "tools/cast.py"), "animate", "--source", src, "--image", str(cast_file(sid, cid, cut=False)),
+           "--out", str(CAST / sid / f"{cid}_anim"), "--seconds", str(sec)]
+    if src == "meta" and c["source"] == "meta" and c.get("chat"):
+        cmd += ["--chat", c["chat"]]
+    with ego_lock if src == "meta" else threading.Lock():
+        try:
+            r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", cwd=ROOT / "tools", timeout=1200,
+                               env={**os.environ, "PYTHONUTF8": "1"})
+            line = (r.stdout.strip().splitlines() or ["{}"])[-1]
+            res = json.loads(line) if line.startswith("{") else {"ok": False, "error": (r.stderr or r.stdout)[-300:]}
+        except Exception as e:
+            res = {"ok": False, "error": str(e)[:300]}
+    cast_update(sid, cid, anim={"status": "ok" if res.get("ok") else "failed", "source": src, "seconds": sec, "cut": bool(res.get("cut")),
+                                "error": "" if res.get("ok") else res.get("error", "실패"), "note": res.get("note", ""), "v": int(time.time())})
+
+
+def cast_file(sid, cid, cut=True):
+    if not SET_RE.match(str(sid or "")) or not CID_RE.match(str(cid or "")):
+        return None
+    for name in ([f"{cid}_cut.png"] if cut else []) + [f"{cid}.png"]:
+        if (CAST / sid / name).is_file():
+            return CAST / sid / name
+    return None
+
+
 def prepare(b):
     topic = " ".join(str(b.get("topic") or "").split())[:200]
+    script = str(b.get("script") or "").strip()[:30000]
+    if b.get("script") is not None and len(script) < 100:
+        return 400, {"error": "대본을 100자 이상 넣어 주세요"}
     ids = list(dict.fromkeys(video_id(u) for u in b.get("refs") or [] if isinstance(u, str) and video_id(u)))[:3]
     minutes = b.get("minutes") if b.get("minutes") in MINUTES else 5
+    if script:  # 길이는 대본이 정한다 (한국어 내레이션 1분에 약 370자)
+        ids, minutes = [], max(1, round(len(script) / 370))
     urls = [f"https://www.youtube.com/watch?v={i}" for i in ids]
+    tpl, err = check_template(b.get("template"))
+    if err:
+        return 400, {"error": err}
+    mats, err = check_materials(b.get("materials"))
+    if err:
+        return 400, {"error": err}
+    cast, err = check_presenter(b.get("presenter"))
+    if err:
+        return 400, {"error": err}
     with lock:
         if not b.get("force") and any(j["status"] in ACTIVE and not j.get("stale") for j in jobs()):
             return 409, {"error": "이미 만들고 있는 영상이 있습니다"}
         want = b.get("variant") if isinstance(b.get("variant"), dict) else {}
         v = variants.pick({k: x for k, x in want.items() if isinstance(x, str)})
         v["voice_engine"] = "eleven" if b.get("eleven") is True else "edge"
-        job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), topic=topic, minutes=minutes, refs=urls, variant=v, variant_labels=variants.describe(v))
+        if cast and cast.get("virtual") and v.get("voice") not in ("bright_f", "warm_f"):  # AI 강사는 20대 여성 목소리
+            v["voice"] = CAST_VOICE[cast["virtual"]["persona"]]
+        job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), mode="script" if script else "topic", topic=topic, minutes=minutes, refs=urls, variant=v, variant_labels=variants.describe(v),
+                      **({"template": tpl} if tpl else {}),
+                      **({"materials": {"files": len(mats["files"]), "links": len(mats["links"]), "brief": bool(mats["brief"])}} if mats else {}),
+                      **({"presenter": {"name": cast["name"], "style": cast["style"], "photos": sorted(cast["photos"]), **({"virtual": cast["virtual"]} if cast.get("virtual") else {})}} if cast else {}))
+    try:
+        move_inputs(job["id"], mats, cast)
+    except OSError as e:
+        update(job["id"], status="failed", note=f"올린 파일을 옮기지 못했어요: {e}")
+        return 500, {"error": "올린 파일을 옮기지 못했어요. 파일을 다시 올려 주세요"}
+    meta = str(b.get("meta") or "").strip()[:20000]
+    if meta:  # 사용자가 붙여넣은 메타 AI 답 → 에이전트가 자료로 읽는다
+        note = LOCAL / "tmp" / job["id"] / "topic_meta.md"
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text(meta, encoding="utf-8")
+        job = update(job["id"], meta=True)
     text = (ROOT / "prompts" / "prepare.md").read_text(encoding="utf-8")
+    if script:  # 0~4단계(주제·참조·초안·고쳐 쓰기)를 '사용자 대본' 단계로 바꾼다
+        src = LOCAL / "tmp" / job["id"] / "script.md"
+        src.parent.mkdir(parents=True, exist_ok=True)
+        src.write_text(script, encoding="utf-8")
+        text = text[:text.index("## 0.")] + (ROOT / "prompts" / "script.md").read_text(encoding="utf-8") + text[text.index("## 5."):]
     for k, x in {"JOB_ID": job["id"], "DATE": datetime.now().strftime("%Y-%m-%d"), "MINUTES": str(minutes), "CHARS": str(minutes * 370),
-                 "URLS": "\n".join(f"  - {u}" for u in urls) or "  - (자동 선정)",
-                 "GUIDE": variants.ANGLES[v["angle"]]["guide"], "VARIANT": variants.prompt_block(v), "TOPIC": topic or "(자동 선정)", "TMP": (LOCAL / "tmp" / job["id"]).as_posix()}.items():
+                 "URLS": "\n".join(f"  - {u}" for u in urls) or ("  - (없음 · 사용자 대본)" if script else "  - (자동 선정)"),
+                 "GUIDE": variants.ANGLES[v["angle"]]["guide"], "VARIANT": variants.prompt_block(v), "TOPIC": topic or ("(대본에서 정함)" if script else "(자동 선정)"),
+                 "TEMPLATE": template_block(tpl, bool(script)), "MATERIALS": materials_block(mats), "PRESENTER": presenter_block(cast), "TMP": (LOCAL / "tmp" / job["id"]).as_posix()}.items():
         text = text.replace("{{" + k + "}}", x)
     try:
         out = paseo(["run", "--no-wait", "--json", "--provider", PROVIDER, *(["--mode", MODE] if MODE != "default" else []),
-                     "--title", f"makelong 롱폼 v{v['version']} · {topic[:40] or '주제 자동 선정'}", "--label", "app=makelong", "--label", f"job={job['id']}",
+                     "--title", f"makelong 롱폼 v{v['version']} · {'템플릿 · ' if tpl else ''}{'자료 · ' if mats else ''}{'강사 · ' if cast else ''}{topic[:40] or ('내 대본' if script else '주제 자동 선정')}", "--label", "app=makelong", "--label", f"job={job['id']}",
                      "--cwd", str(ROOT), text], 90)
         info = json.loads(out[out.find("{"):]) if "{" in out else {}
         job = update(job["id"], agent_id=info.get("agentId") or info.get("id") or "")
@@ -240,6 +744,25 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(200, {"provider": PROVIDER, "mode": MODE})
         if path == "/api/jobs":
             return self.send_json(200, {"jobs": jobs()})
+        if path == "/api/cast":
+            m = cast_read(q.get("set"))
+            return self.send_json(200, m) if m else self.send_json(404, {"error": "없는 후보 목록이에요"})
+        if path == "/api/cast/img":
+            fp = cast_file(q.get("set"), q.get("id"), cut=q.get("raw") != "1")
+            if not fp:
+                return self.send_error(404)
+            data = fp.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            return self.wfile.write(data)
+        if path == "/api/cast/all":
+            return self.send_json(200, cast_all())
+        if path == "/api/cast/anim":
+            ok = SET_RE.match(q.get("set", "")) and CID_RE.match(q.get("id", ""))
+            fp = CAST / q["set"] / f"{q['id']}_anim.mp4" if ok else None
+            return self.send_video(fp) if fp and fp.is_file() else self.send_error(404)
         if path == "/api/videos":
             return self.send_json(200, {"videos": videos()})
         if path == "/api/variants":
@@ -251,7 +774,9 @@ class Handler(SimpleHTTPRequestHandler):
             if not v:
                 return self.send_json(404, {"error": "없는 영상입니다"})
             d = VIDEOS / slug
+            plan = d / "research" / "plan.md"
             return self.send_json(200, {"video": v, "problems": problems(slug, stills=False), "labels": variants.describe(v.get("variant") or {}),
+                                        "plan": plan.read_text(encoding="utf-8")[:20000] if plan.is_file() else "",
                                         "final": (d / "final.mp4").is_file(), "stills": sorted(p.name for p in (d / "stills").glob("s*.jpg"))})
         if not PUBLIC.match(path):
             return self.send_error(404)
@@ -265,6 +790,10 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         # 다른 웹사이트가 몰래 버튼을 누르지 못하게
         origin = self.headers.get("Origin")
+        if urlparse(self.path).path == "/api/upload":  # 파일 본문 — 사용자 지정 헤더로 다른 사이트의 몰래 보내기를 막는다
+            if self.headers.get("X-Makelong-Upload") != "1" or (origin and urlparse(origin).netloc != self.headers.get("Host")):
+                return self.send_json(403, {"error": "허용되지 않은 요청입니다"})
+            return self.send_json(*upload(self))
         if not (self.headers.get("Content-Type") or "").startswith("application/json") or (origin and urlparse(origin).netloc != self.headers.get("Host")):
             return self.send_json(403, {"error": "허용되지 않은 요청입니다"})
         try:
@@ -280,6 +809,20 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, find(topic))
             except Exception as e:
                 return self.send_json(502, {"error": str(e)[:300]})
+        if self.path == "/api/channel":
+            try:
+                c = channel(str(b.get("url") or "")[:300])
+            except OSError as e:
+                return self.send_json(502, {"error": f"유튜브에 연결하지 못했어요 ({e})"})
+            return self.send_json(200, c) if c else self.send_json(400, {"error": "유튜브 채널 링크를 확인해 주세요 (예: youtube.com/@채널이름)"})
+        if self.path == "/api/cast/start":
+            return self.send_json(*cast_start(b))
+        if self.path == "/api/cast/change":
+            return self.send_json(*cast_change(b))
+        if self.path == "/api/cast/animate":
+            return self.send_json(*cast_animate(b))
+        if self.path == "/api/cast/delete":
+            return self.send_json(*cast_delete(b))
         if self.path == "/api/make":
             return self.send_json(*prepare(b))
         if self.path == "/api/render":
@@ -289,6 +832,21 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     JOBS.mkdir(parents=True, exist_ok=True)
+    for f in CAST.glob("*/cast.json") if CAST.is_dir() else []:  # 서버가 꺼지며 멈춘 후보
+        m = read_json(f) or {}
+        stuck = False
+        for c in m.get("candidates", []):
+            if c.get("status") in ("queued", "making"):
+                c.update(status="failed", error="서버가 다시 켜져서 멈췄어요. 체인지를 눌러 주세요")
+                stuck = True
+            if (c.get("anim") or {}).get("status") == "making":
+                c["anim"].update(status="failed", error="서버가 다시 켜져서 멈췄어요. 다시 눌러 주세요")
+                stuck = True
+        if stuck:
+            write_json(f, m)
+    for old in UPLOADS.glob("*") if UPLOADS.is_dir() else []:  # 만들지 않고 버려진 업로드는 사흘 뒤 지운다
+        if time.time() - old.stat().st_mtime > 3 * 86400:
+            shutil.rmtree(old, ignore_errors=True)
     try:
         srv = Server((HOST, PORT), Handler)
     except OSError:

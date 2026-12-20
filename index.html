@@ -19,6 +19,14 @@
       <div>
         <h1><span class="hl">한 번의 클릭</span>으로<br>롱폼 영상 한 편.</h1>
         <p class="lead">주제 선정, 대본, 모션그래픽, 영상 소스, 노래, 렌더까지 알아서 이어집니다. 끝나면 알려 드려요.</p>
+        <div class="modes" role="tablist" aria-label="만드는 방법">
+          <button type="button" role="tab" aria-selected="true" data-mode="topic">주제로 만들기</button>
+          <button type="button" role="tab" aria-selected="false" data-mode="script">내 대본으로 만들기</button>
+        </div>
+        <div class="scriptbox" id="scriptBox" hidden>
+          <textarea id="script" rows="10" maxlength="30000" aria-label="영상 대본" placeholder="읽을 대본을 붙여넣으세요. 문장과 순서는 그대로 두고, 장면을 나눠 그래픽·영상·노래를 붙여 만들어요."></textarea>
+          <div class="hint" id="scriptCount"></div>
+        </div>
         <div class="make">
           <input id="topic" placeholder="주제 (비우면 요즘 뜨는 주제로 자동 선정)" maxlength="200" aria-label="주제">
           <button id="btnMake" class="btn-make">🎬 롱폼 만들기</button>
@@ -32,11 +40,109 @@
             <button type="button" class="btn v-roll" id="btnRoll">🎲 다시 뽑기</button></div>
           <div class="v-grid" id="vGrid"></div>
           <div class="opts">
-            <label>길이 <select id="minutes"><option value="3">3분</option><option value="5" selected>5분</option><option value="8">8분</option><option value="12">12분</option><option value="15">15분</option></select></label>
+            <label id="minutesBox">길이 <select id="minutes"><option value="3">3분</option><option value="5" selected>5분</option><option value="8">8분</option><option value="12">12분</option><option value="15">15분</option></select></label>
             <label><input type="checkbox" id="eleven"> 일레븐랩스 목소리 (크레딧 사용)</label>
             <label><input type="checkbox" id="review"> 장면을 먼저 확인하고 만들기</label>
           </div>
         </div>
+
+        <details class="variant metabox tplbox" id="tplBox">
+          <summary>🎞️ 롱폼 템플릿 링크로 만들기 (선택) <span class="chip v" id="tplOn" hidden>켜짐</span></summary>
+          <p class="hint">따라 하고 싶은 유튜브 롱폼·캔바/캡컷 템플릿 링크를 넣으면, 에이전트가 그 영상을 먼저 보고 <b>형식</b>을 분석해 같은 틀로 만들어요. 내용·문구·음원은 베끼지 않고 새로 만듭니다.</p>
+          <div class="tpl-url">
+            <input id="tplUrl" type="url" inputmode="url" maxlength="500" placeholder="https://www.youtube.com/watch?v=…  ·  vimeo · canva · capcut" aria-label="템플릿 링크">
+            <span class="chip" id="tplKind">링크 없음</span>
+          </div>
+          <fieldset class="tpl-set">
+            <legend>무엇을 참고할까요?</legend>
+            <div class="tpl-opts" id="tplAspects">
+              <label><input type="checkbox" value="structure" checked> 🪝 오프닝·챕터 구성</label>
+              <label><input type="checkbox" value="pace" checked> ✂️ 길이·장면 속도</label>
+              <label><input type="checkbox" value="captions" checked> 🔤 자막·화면 글자</label>
+              <label><input type="checkbox" value="look" checked> 🎨 색감·그래픽·전환</label>
+              <label><input type="checkbox" value="footage"> 🎥 실사·그래픽 비율</label>
+              <label><input type="checkbox" value="audio"> 🎵 음악·효과음 분위기</label>
+              <label><input type="checkbox" value="tone"> 🗣️ 말투·내레이션</label>
+            </div>
+          </fieldset>
+          <fieldset class="tpl-set">
+            <legend>얼마나 비슷하게?</legend>
+            <div class="tpl-opts" id="tplStrength">
+              <label><input type="radio" name="tplStrength" value="light"> 살짝 참고</label>
+              <label><input type="radio" name="tplStrength" value="close" checked> 형식은 최대한 비슷하게</label>
+            </div>
+          </fieldset>
+          <input id="tplNote" maxlength="300" placeholder="특히 따라 할 점 (선택) — 예: 챕터마다 검은 화면에 큰 제목, 숫자는 화면 가운데 크게" aria-label="템플릿 메모">
+          <div class="hint" id="tplHint">고른 항목은 위 <b>생성 버전</b>보다 템플릿을 따라요 (예: 길이·장면 속도를 고르면 길이도 템플릿에 가장 가까운 분으로 바뀜).</div>
+        </details>
+
+        <details class="variant metabox matbox" id="matBox">
+          <summary>📎 참고 자료로 기획하기 (선택) <span class="chip v" id="matOn" hidden></span></summary>
+          <p class="hint">템플릿·사진·영상·문서·유튜브 링크·작업 참조 내용을 넣으면, 에이전트가 <b>자료를 전부 먼저 살펴보고 종합 기획서</b>를 쓴 뒤 그 기획대로 위의 자동 제작을 이어 가요. 주제를 비우면 자료에서 주제를 정해요.</p>
+          <label class="drop" id="matDrop" tabindex="0">
+            <input type="file" id="matFiles" multiple hidden accept="image/*,video/*,audio/*,.pdf,.txt,.md,.docx,.pptx,.xlsx,.csv,.json,.hwpx,.hwp,.srt">
+            <b>파일을 끌어다 놓거나 눌러서 고르세요</b>
+            <small>사진 · 영상 · 소리 · PDF · 워드 · 파워포인트 · 엑셀 · 한글(hwpx) · 텍스트 — 한 파일 2GB까지</small>
+          </label>
+          <ul class="files" id="matList" aria-live="polite"></ul>
+          <label class="fld">유튜브·웹 링크 <small>(한 줄에 하나)</small>
+            <textarea id="matLinks" rows="3" maxlength="6000" placeholder="https://www.youtube.com/watch?v=…&#10;https://참고할-글-주소"></textarea></label>
+          <label class="fld">기획 요청 · 작업 참조 내용 <small>(선택 — 이 내용이 기획의 최우선 기준이 돼요)</small>
+            <textarea id="matBrief" rows="4" maxlength="5000" placeholder="예: 직장인 초보 대상, 챗GPT 프롬프트 5가지를 실습 위주로. 첨부한 PPT 색감을 따라 하고, 회사 로고 사진은 마지막 장면에만. 끝에 무료 자료 안내."></textarea></label>
+        </details>
+
+        <details class="variant metabox castbox" id="castBox">
+          <summary>🎓 인물 사진으로 강사 만들기 (선택) <span class="chip v" id="castOn" hidden>켜짐</span></summary>
+          <div class="modes cast-modes" role="tablist" aria-label="강사 고르는 방법">
+            <button type="button" role="tab" aria-selected="true" data-cm="ai">🤖 AI 강사 고르기</button>
+            <button type="button" role="tab" aria-selected="false" data-cm="photo">📷 내 사진으로</button>
+          </div>
+
+          <div id="castAiBox">
+            <p class="hint">20대 여성 가상 인물(걸그룹 · 아나운서 · 스포츠 선수 · 레이싱 모델 · 의료인)을 여러 AI에게 받아 보여 드려요. 마음에 드는 강사를 <b>선택</b>하면 그 강사가 <b>영상의 설명자</b>로 나와 처음부터 끝까지 진행해요. 다른 인물을 보고 싶은 카드는 <b>체인지</b>를 누르세요.</p>
+            <div class="opts" id="castPlan">
+              <label>메타AI <select data-src="meta"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+              <label>제미나이 <select data-src="gemini"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></label>
+              <label>ChatGPT <select data-src="chatgpt"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+              <label>에이닷올 <select data-src="adot"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+              <button type="button" class="btn" id="btnCastGen">후보 만들기</button>
+            </div>
+            <p class="hint">메타AI · ChatGPT · 에이닷올은 ego 브라우저에 로그인된 계정으로 한 장씩 차례로 만들어요 (장당 1~2분). 제미나이는 API로 만들어요 (장당 약 0.04달러). 에이닷올은 ego 브라우저에서 한 번 로그인해 두어야 해요.</p>
+            <div class="cands" id="cands" aria-live="polite"></div>
+            <details class="saved" id="castSaved" open hidden>
+              <summary>📁 내 강사 보관함 <small id="savedCount"></small></summary>
+              <p class="hint">지금까지 만든 강사(그림 · 움직이는 영상)가 모두 남아 있어요. 다음 영상에서도 <b>선택</b>만 누르면 그대로 써요. 체인지하거나 후보를 새로 만들어도 지난 강사는 여기로 내려와요.</p>
+              <div class="cands" id="savedCands"></div>
+            </details>
+          </div>
+
+          <div id="castPhotoBox" hidden>
+          <p class="hint">정면·얼굴·뒷모습 사진을 넣으면 그 인물이 화면에 나와 <b>프롬프트와 내용을 설명하는 강사</b>가 돼요. 프롬프트 카드가 한 글자씩 쳐지는 동안 옆에서 가리키며 설명하고, 숫자·실사 장면에서는 작은 화면으로 함께해요.</p>
+          <div class="cast-slots" id="castSlots">
+            <label class="slot" data-slot="front"><input type="file" accept="image/*" hidden><span class="pic"></span><b>정면</b><small>머리부터 허리 아래까지</small></label>
+            <label class="slot" data-slot="face"><input type="file" accept="image/*" hidden><span class="pic"></span><b>얼굴</b><small>얼굴이 크게 · 밝게</small></label>
+            <label class="slot" data-slot="back"><input type="file" accept="image/*" hidden><span class="pic"></span><b>뒷모습</b><small>선택 · 칠판 장면용</small></label>
+          </div>
+          <div class="opts"><label><input type="checkbox" id="castConsent"> 본인이거나 사용 허락을 받은 인물이에요</label></div>
+          </div>
+
+          <div class="opts">
+            <label>이름 <input id="castName" maxlength="30" placeholder="예: 김강사 (선택)"></label>
+            <label>강의 형식 <select id="castStyle"><option value="prompt" selected>프롬프트·AI 도구 강의</option><option value="general">일반 설명 강의</option><option value="product">제품·서비스 소개</option></select></label>
+            <label>출연 비중 <select id="castAmount"><option value="few">조금 (오프닝·마무리)</option><option value="half">절반쯤</option><option value="most" selected>대부분 (설명자로 진행)</option></select></label>
+          </div>
+          <div class="opts">
+            <label><input type="checkbox" id="castAi" checked> AI로 강의 포즈 만들기 (제미나이 이미지 · 6장 약 0.25달러)</label>
+          </div>
+          <p class="hint">AI 포즈를 끄면 사진 한 장(정면)으로만 나와요. AI 강사는 20대 여성 목소리로 바뀌어요.</p>
+        </details>
+
+        <details class="variant metabox" id="metaBox">
+          <summary>메타AI 의견도 넣기 (선택)</summary>
+          <p class="hint">누르면 질문이 복사되고 메타AI가 열려요. 붙여넣어 보낸 뒤, 답을 복사해 아래에 넣으세요.</p>
+          <button type="button" class="btn" id="btnMeta">메타AI에게 묻기</button>
+          <textarea id="meta" rows="4" maxlength="20000" aria-label="메타AI 답" placeholder="메타AI의 답을 여기에 붙여넣으세요"></textarea>
+        </details>
 
         <details class="variant" id="refBox">
           <summary>참조할 유튜브 영상 직접 고르기 (안 고르면 자동)</summary>

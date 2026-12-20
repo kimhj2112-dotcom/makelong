@@ -6,12 +6,53 @@ let next = null, before = null;
 // ── 만들기 ──
 const picked = () => [...document.querySelectorAll("#refs input:checked")].map((i) => i.value);
 
+// ── 주제로 / 내 대본으로 ──
+let mode = "topic";
+const scriptText = () => $("#script").value.trim();
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll(".modes [data-mode]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
+  const s = m === "script";
+  $("#scriptBox").hidden = !s;
+  ["#refBox", "#metaBox", "#minutesBox"].forEach((id) => { $(id).hidden = s; });
+  $("#topic").placeholder = s ? "영상 제목 (비우면 대본을 보고 정해요)" : "주제 (비우면 요즘 뜨는 주제로 자동 선정)";
+  $("#topic").setAttribute("aria-label", s ? "영상 제목" : "주제");
+  $("#tplHint").innerHTML = s ? "내 대본 모드에서는 대본의 문장·순서·길이는 그대로 두고, 고른 항목은 <b>장면 나누기·챕터·화면·음악·목소리</b>에만 적용해요."
+    : "고른 항목은 위 <b>생성 버전</b>보다 템플릿을 따라요 (예: 길이·장면 속도를 고르면 길이도 템플릿에 가장 가까운 분으로 바뀜).";
+  if (s) $("#script").focus();
+}
+document.querySelector(".modes").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (b) setMode(b.dataset.mode); });
+function countScript() {
+  const n = scriptText().length, sec = Math.round(n / 370 * 60);
+  $("#scriptCount").textContent = n ? `${n.toLocaleString()}자 · 약 ${clock(sec)} 분량${n < 100 ? " · 100자 이상 넣어 주세요" : ""}` : "";
+}
+$("#script").value = localStorage.getItem("scriptDraft") || ""; // 창을 닫아도 붙여넣은 대본이 남게
+$("#script").addEventListener("input", () => { localStorage.setItem("scriptDraft", $("#script").value); countScript(); });
+countScript();
+
 async function make(force = false) {
-  const btn = $("#btnMake"); btn.disabled = true;
+  const btn = $("#btnMake");
+  const script = mode === "script" ? scriptText() : null;
+  if (script !== null && script.length < 100) { $("#script").focus(); return toast("대본을 100자 이상 넣어 주세요"); }
+  const template = tplValue();
+  if (template === false) { $("#tplBox").open = true; $("#tplUrl").focus(); return toast("템플릿 링크가 올바르지 않아요 (https:// 주소)"); }
+  if (uploading) return toast("파일을 올리는 중이에요. 다 올라가면 다시 눌러 주세요");
+  const materials = matValue();
+  if (materials === false) { $("#matBox").open = true; $("#matLinks").focus(); return toast("링크는 한 줄에 하나씩 https:// 주소로 넣어 주세요"); }
+  const presenter = castValue();
+  if (presenter === false) return;
+  btn.disabled = true;
   try {
-    const j = await post("api/make", { topic: $("#topic").value.trim(), refs: picked(), minutes: +$("#minutes").value, eleven: $("#eleven").checked,
-      review: $("#review").checked, force, variant: next ? Object.fromEntries(KINDS.map(([k]) => [k, next[k]])) : {} });
-    toast(`v${j.variant.version} 시작 · ${j.variant_labels.angle} · ${j.variant_labels.motion}`);
+    const meta = script === null ? $("#meta").value.trim() : "";
+    const j = await post("api/make", { meta, ...(script !== null && { script }), topic: $("#topic").value.trim(), refs: picked(), minutes: +$("#minutes").value, eleven: $("#eleven").checked,
+      review: $("#review").checked, force, template, materials, presenter, variant: next ? Object.fromEntries(KINDS.map(([k]) => [k, next[k]])) : {} });
+    if (script !== null && j.mode !== "script") toast("서버가 예전 버전이라 대본이 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요");
+    else if (script !== null) { toast(`v${j.variant.version} 시작 · 내 대본 · ${j.variant_labels.motion}`); $("#script").value = ""; localStorage.removeItem("scriptDraft"); countScript(); }
+    else toast(`v${j.variant.version} 시작${j.template ? ` · 템플릿(${j.template.kind_label})` : ""} · ${j.variant_labels.angle} · ${j.variant_labels.motion}`);
+    if (template && !j.template) toast("서버가 예전 버전이라 템플릿은 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요");
+    if ((materials && !j.materials) || (presenter && !j.presenter)) toast("서버가 예전 버전이라 참고 자료·강사가 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요");
+    else if (materials || presenter) resetInputs();
+    if (meta && !j.meta) toast("서버가 예전 버전이라 메타AI 답은 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요"); else $("#meta").value = "";
     $("#refs").innerHTML = ""; $("#refBox").open = false;
     for (const k in pinned) delete pinned[k];
     loadVariant();
@@ -22,6 +63,296 @@ async function make(force = false) {
 }
 $("#btnMake").addEventListener("click", (e) => { ripple(e); make(); });
 $("#topic").addEventListener("keydown", (e) => { if (e.key === "Enter") make(); });
+
+// ── 롱폼 템플릿 링크 (선택) ── 링크의 형식(구성·속도·자막·색감…)을 참고해 만든다 (makeshort 와 같은 방식)
+const TPL_KINDS = [
+  [/(^|\.)youtube\.com$|(^|\.)youtu\.be$/, "유튜브 영상"], [/(^|\.)vimeo\.com$/, "비메오"], [/(^|\.)tiktok\.com$/, "틱톡"], [/(^|\.)instagram\.com$/, "인스타그램"],
+  [/(^|\.)facebook\.com$|(^|\.)fb\.watch$/, "페이스북"], [/(^|\.)canva\.com$/, "캔바 템플릿"], [/(^|\.)capcut\.com$/, "캡컷 템플릿"],
+];
+function tplKind(url) {
+  try {
+    const u = new URL(url.trim());
+    if (u.protocol !== "https:" || !u.hostname.includes(".")) return null;
+    return (TPL_KINDS.find(([re]) => re.test(u.hostname.toLowerCase())) || [, "기타 링크"])[1];
+  } catch { return null; }
+}
+// 링크가 없으면 null, 잘못됐으면 false
+function tplValue() {
+  const url = $("#tplUrl").value.trim();
+  if (!url) return null;
+  if (!tplKind(url)) return false;
+  const aspects = [...document.querySelectorAll("#tplAspects input:checked")].map((i) => i.value);
+  return { url, aspects, strength: $("#tplStrength input:checked")?.value || "close", note: $("#tplNote").value.trim() };
+}
+function tplRefresh() {
+  const url = $("#tplUrl").value.trim(), k = url ? tplKind(url) : null, chip = $("#tplKind");
+  chip.textContent = !url ? "링크 없음" : k || "https 주소가 아니에요";
+  chip.className = `chip ${!url ? "" : k ? "ok" : "bad"}`;
+  $("#tplOn").hidden = !k;
+}
+$("#tplUrl").addEventListener("input", tplRefresh);
+$("#tplAspects").addEventListener("change", (e) => {
+  if (!document.querySelector("#tplAspects input:checked")) { e.target.checked = true; toast("하나 이상은 골라 주세요"); }
+});
+
+// ── 참고 자료 · 강사 사진 (선택) ── 고르는 즉시 서버에 올려 두고, 만들기를 누르면 목록만 함께 보낸다
+const newBatch = () => [...crypto.getRandomValues(new Uint8Array(10))].map((b) => b.toString(36).padStart(2, "0")).join("");
+let batch = newBatch(), uploading = 0, seq = 0;
+const mats = []; // {id, name, size, kind, file(서버 이름), role, note, state: up|ok|err}
+const cast = { front: null, face: null, back: null };
+const ROLE_OPTS = [["auto", "자동 판단"], ["use", "영상에 직접 사용"], ["style", "스타일·템플릿 참고"], ["content", "내용 자료"]];
+const KIND = (n) => /\.(jpe?g|png|webp|gif|bmp)$/i.test(n) ? "image" : /\.(mp4|mov|webm|mkv|m4v|avi)$/i.test(n) ? "video"
+  : /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(n) ? "audio" : /\.(pdf|txt|md|docx|pptx|xlsx|csv|json|hwpx|hwp|srt)$/i.test(n) ? "doc" : null;
+const ICON = { image: "🖼️", video: "🎬", audio: "🎵", doc: "📄" };
+const size = (n) => n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(1)}GB` : n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)}MB` : `${Math.max(1, n >> 10)}KB`;
+
+function sendFile(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", `api/upload?batch=${batch}&name=${encodeURIComponent(file.name)}`);
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.setRequestHeader("X-Makelong-Upload", "1");
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => {
+      let d = {};
+      try { d = JSON.parse(x.responseText); } catch { /* 빈 답 */ }
+      if (x.status < 300) resolve(d);
+      else reject(new Error(x.status === 404 ? "서버가 예전 버전이에요. start.bat 을 다시 실행해 주세요" : d.error || `올리지 못했어요 (${x.status})`));
+    };
+    x.onerror = () => reject(new Error("올리는 중 연결이 끊겼어요"));
+    x.send(file);
+  });
+}
+async function track(p) { uploading++; try { return await p; } finally { uploading--; refreshChips(); } }
+
+function addFiles(list) {
+  for (const f of list) {
+    const kind = KIND(f.name);
+    if (!kind) { toast(`받지 않는 형식이에요: ${f.name}`); continue; }
+    if (f.size > 2 * 2 ** 30) { toast(`2GB가 넘어요: ${f.name}`); continue; }
+    const m = { id: ++seq, name: f.name, size: f.size, kind, role: "auto", note: "", state: "up" };
+    mats.push(m);
+    const thumb = kind === "image" ? `style="background-image:url('${URL.createObjectURL(f)}')"` : "";
+    $("#matList").insertAdjacentHTML("beforeend", `<li data-id="${m.id}"><span class="ic" ${thumb}>${thumb ? "" : ICON[kind]}</span>
+      <div class="nm">${esc(f.name)}<small>${size(f.size)} · 올리는 중</small></div><button type="button" class="x" aria-label="${esc(f.name)} 빼기">×</button>
+      <div class="row"><select data-k="role" aria-label="쓰임">${ROLE_OPTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>
+      <input data-k="note" maxlength="300" placeholder="이 자료 메모 (선택) — 예: 3장 슬라이드 색감만" aria-label="${esc(f.name)} 메모"></div>
+      <div class="bar"><i></i></div></li>`);
+    const li = $(`#matList li[data-id="${m.id}"]`);
+    track(sendFile(f, (r) => { $(".bar i", li).style.width = `${Math.round(r * 100)}%`; }))
+      .then((d) => { m.file = d.file; m.state = "ok"; $(".nm small", li).textContent = `${size(f.size)} · 올림`; $(".bar", li).remove(); })
+      .catch((e) => { m.state = "err"; li.classList.add("err"); $(".nm small", li).textContent = e.message; });
+  }
+  refreshChips();
+}
+$("#matFiles").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+$("#matDrop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#matFiles").click(); } });
+function dropZone(el, onFiles) {
+  el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("over"); });
+  el.addEventListener("dragleave", () => el.classList.remove("over"));
+  el.addEventListener("drop", (e) => { e.preventDefault(); el.classList.remove("over"); if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files); });
+}
+dropZone($("#matDrop"), addFiles);
+$("#matList").addEventListener("change", (e) => { const li = e.target.closest("li"), m = mats.find((x) => x.id === +li?.dataset.id); if (m && e.target.dataset.k) m[e.target.dataset.k] = e.target.value; });
+$("#matList").addEventListener("input", (e) => { const li = e.target.closest("li"), m = mats.find((x) => x.id === +li?.dataset.id); if (m && e.target.dataset.k === "note") m.note = e.target.value; });
+$("#matList").addEventListener("click", (e) => {
+  const b = e.target.closest(".x");
+  if (!b) return;
+  const li = b.closest("li"), k = mats.findIndex((x) => x.id === +li.dataset.id);
+  if (k >= 0) mats.splice(k, 1);
+  li.remove(); refreshChips();
+});
+for (const id of ["matLinks", "matBrief"]) { // 창을 닫아도 적어 둔 내용이 남게
+  $(`#${id}`).value = localStorage.getItem(id) || "";
+  $(`#${id}`).addEventListener("input", () => { localStorage.setItem(id, $(`#${id}`).value); refreshChips(); });
+}
+// 자료가 없으면 null, 링크가 잘못됐으면 false
+function matValue() {
+  const lines = $("#matLinks").value.split(/\s*\n\s*/).map((x) => x.trim()).filter(Boolean);
+  if (lines.some((u) => !tplKind(u))) return false;
+  const files = mats.filter((m) => m.state === "ok").map(({ file, role, note }) => ({ file, role, note: note.trim() }));
+  const brief = $("#matBrief").value.trim();
+  return files.length || lines.length || brief ? { batch, files, links: lines, brief } : null;
+}
+
+// 강사 사진 칸 — 정면 · 얼굴 · 뒷모습
+document.querySelectorAll("#castSlots .slot").forEach((el) => {
+  const slot = el.dataset.slot, input = $("input", el), pic = $(".pic", el);
+  const take = (f) => {
+    if (!f || KIND(f.name) !== "image") return toast("사진 파일을 넣어 주세요");
+    cast[slot] = null; el.classList.add("on");
+    pic.style.backgroundImage = `url('${URL.createObjectURL(f)}')`; pic.textContent = "";
+    $("small", el).textContent = "올리는 중…";
+    track(sendFile(f, (r) => { $("small", el).textContent = `올리는 중 ${Math.round(r * 100)}%`; }))
+      .then((d) => { cast[slot] = d.file; $("small", el).textContent = "올림 · 바꾸려면 다시 누르기"; refreshChips(); })
+      .catch((e) => { el.classList.remove("on"); pic.style.backgroundImage = ""; $("small", el).textContent = e.message; });
+  };
+  input.addEventListener("change", () => { take(input.files[0]); input.value = ""; });
+  dropZone(el, (fs) => take(fs[0]));
+});
+// ── AI 강사 후보 ── 여러 AI 에게 20대 여성 가상 인물을 받아 고른다 (선택 · 체인지)
+const SRC_LABEL = { meta: "메타AI", gemini: "제미나이", chatgpt: "ChatGPT", adot: "에이닷올" };
+const PERSONA = { anchor: "아나운서", idol: "걸그룹", athlete: "스포츠 선수", racing: "레이싱 모델", medical: "의료인" };
+let castMode = localStorage.getItem("castMode") || "ai", castSet = localStorage.getItem("castSet") || "", castData = null, castSig = "", savedData = null, savedSig = "";
+// 고른 강사는 "목록:번호" — 지난 목록(보관함)의 강사도 고를 수 있다
+let castPick = localStorage.getItem("castPick") || "";
+if (castPick && !castPick.includes(":")) castPick = castSet ? `${castSet}:${castPick}` : ""; // 예전 저장 형식
+const keyOf = (c) => `${c.set}:${c.id}`;
+function setPick(k) { castPick = k; k ? localStorage.setItem("castPick", k) : localStorage.removeItem("castPick"); }
+function setCastMode(m) {
+  castMode = m; localStorage.setItem("castMode", m);
+  document.querySelectorAll(".cast-modes [data-cm]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.cm === m)));
+  $("#castAiBox").hidden = m !== "ai"; $("#castPhotoBox").hidden = m !== "photo";
+  refreshChips();
+}
+document.querySelector(".cast-modes").addEventListener("click", (e) => { const b = e.target.closest("[data-cm]"); if (b) setCastMode(b.dataset.cm); });
+const ANIM_SRC = { meta: "메타AI", gemini: "제미나이" };
+const animBusy = (c) => c.anim?.status === "making";
+const makingAny = (c) => c.status === "queued" || c.status === "making" || animBusy(c);
+function candHtml(c, saved) {
+  const busy = c.status === "queued" || c.status === "making", sel = keyOf(c) === castPick && c.status === "ok", an = c.anim || {};
+  const moving = c.status === "ok" && an.status === "ok", q = `set=${c.set}&id=${c.id}`;
+  const img = moving ? `<video src="api/cast/anim?${q}&v=${an.v}" autoplay loop muted playsinline aria-label="${esc(PERSONA[c.persona])} 강사 움직이는 영상"></video>`
+    : c.status === "ok" ? `<img src="api/cast/img?${q}&v=${c.v}" alt="${esc(PERSONA[c.persona])} 강사 (${esc(SRC_LABEL[c.source])})" loading="lazy">`
+    : `<div class="st">${busy ? (c.status === "making" ? `${esc(SRC_LABEL[c.source])}가 그리는 중…` : "차례를 기다리는 중") : "못 만들었어요"}</div>`;
+  const anim = c.status !== "ok" ? "" : `<div class="anim">
+      <select data-anim-src aria-label="움직일 AI" ${animBusy(c) ? "disabled" : ""}>
+        <option value="gemini" ${an.source !== "meta" ? "selected" : ""}>제미나이 (5초 약 0.35달러)</option>
+        <option value="meta" ${an.source === "meta" ? "selected" : ""}>메타AI (ego)</option></select>
+      <button type="button" class="btn" data-animate ${animBusy(c) ? "disabled" : ""}>${animBusy(c) ? "움직이는 중…" : moving ? "🎬 다시 움직이기" : "🎬 움직이기"}</button>
+      ${an.status === "failed" ? `<div class="err">${esc(an.error)}</div>` : moving && !an.cut ? `<div class="err">배경을 떼지 못해 영상에는 정지 사진으로 나와요</div>` : ""}</div>`;
+  const second = saved
+    ? `<button type="button" class="btn" data-delete ${makingAny(c) ? "disabled" : ""}>🗑 지우기</button>`
+    : `<button type="button" class="btn" data-change ${busy ? "disabled" : ""}>🔄 체인지</button>`;
+  return `<div class="cand ${sel ? "sel" : ""} ${busy || animBusy(c) ? "making" : ""}" data-set="${c.set}" data-id="${c.id}">
+    <div class="pic">${img}<span class="badge">${esc(SRC_LABEL[c.source])}</span>${sel ? `<span class="ok">선택됨</span>` : ""}${moving ? `<span class="mv">움직임 · ${esc(ANIM_SRC[an.source] || "")}</span>` : animBusy(c) ? `<span class="mv">${esc(ANIM_SRC[an.source] || "")} 움직이는 중</span>` : ""}</div>
+    ${saved ? `<div class="who">${esc(PERSONA[c.persona])}${c.created ? ` · ${esc(c.created.slice(5, 10).replace("-", "/"))}` : ""}</div>`
+      : `<select data-persona aria-label="직업" ${busy ? "disabled" : ""}>${Object.entries(PERSONA).map(([k, t]) => `<option value="${k}" ${k === c.persona ? "selected" : ""}>${t}</option>`).join("")}</select>`}
+    <div class="btns"><button type="button" class="btn ${sel ? "primary" : ""}" data-pick ${c.status === "ok" ? "" : "disabled"}>${sel ? "✓ 선택됨" : "선택"}</button>${second}</div>
+    ${anim}
+    ${c.error && !saved ? `<div class="err">${esc(c.error)}</div>` : ""}</div>`;
+}
+const current = () => (castData?.candidates || []).filter((c) => !c.replaced && !c.deleted).map((c) => ({ ...c, set: castData.set }));
+const savedList = () => (savedData?.candidates || []).filter((c) => !current().some((x) => keyOf(x) === keyOf(c)));
+function renderCands() {
+  const list = current(), sv = savedList();
+  const sig = JSON.stringify([castPick, list.map((c) => [c.id, c.status, c.v, c.persona, c.error, c.anim])]);
+  if (sig !== castSig) { castSig = sig; $("#cands").innerHTML = list.map((c) => candHtml(c, false)).join(""); }
+  const sig2 = JSON.stringify([castPick, sv.map((c) => [keyOf(c), c.v, c.anim])]);
+  if (sig2 !== savedSig) { // 고르는 중인 칸이 다시 그려져 닫히지 않게 바뀐 것만
+    savedSig = sig2;
+    $("#castSaved").hidden = !sv.length;
+    $("#savedCount").textContent = sv.length ? `${sv.length}명` : "";
+    $("#savedCands").innerHTML = sv.map((c) => candHtml(c, true)).join("");
+  }
+  refreshChips();
+}
+async function loadCast() {
+  clearTimeout(loadCast.t);
+  if (castSet) {
+    try { castData = await api(`api/cast?set=${castSet}`); }
+    catch (e) { if (e.status === 404) { castSet = ""; localStorage.removeItem("castSet"); castData = null; } }
+  }
+  try { savedData = await api("api/cast/all"); } catch { /* 예전 서버 */ }
+  renderCands();
+  if ([...current(), ...savedList()].some(makingAny)) loadCast.t = setTimeout(loadCast, 3000);
+}
+$("#btnCastGen").addEventListener("click", async (e) => {
+  const plan = Object.fromEntries([...document.querySelectorAll("#castPlan select")].map((s) => [s.dataset.src, +s.value]));
+  if (!Object.values(plan).some(Boolean)) return toast("하나 이상의 AI 에서 후보를 골라 주세요");
+  if (current().some((c) => c.status === "queued" || c.status === "making") && !confirm("아직 만드는 후보가 있어요. 새로 만들까요?")) return;
+  e.target.disabled = true;
+  try {
+    castData = await post("api/cast/start", { plan });
+    castSet = castData.set; localStorage.setItem("castSet", castSet);
+    loadCast(); // 지금 목록은 보관함으로 내려간다 (고른 강사는 그대로)
+    toast(`후보 ${castData.candidates.length}명을 만들기 시작했어요 · 지난 강사는 아래 보관함에 있어요`);
+  } catch (err) { toast(err.status === 404 ? "서버가 예전 버전이에요. start.bat 을 다시 실행해 주세요" : err.message); }
+  finally { e.target.disabled = false; }
+});
+async function onCand(e) {
+  const card = e.target.closest(".cand");
+  if (!card) return;
+  const set = card.dataset.set, id = card.dataset.id, key = `${set}:${id}`;
+  const c = [...current(), ...savedList()].find((x) => keyOf(x) === key) || {};
+  if (e.target.closest("[data-pick]")) {
+    setPick(castPick === key ? "" : key);
+    renderCands();
+    if (castPick) toast("이 강사가 영상의 설명자로 나와요");
+  } else if (e.target.closest("[data-animate]")) {
+    const source = $("[data-anim-src]", card).value;
+    if (source === "gemini" && !confirm("제미나이로 5초짜리 움직이는 영상을 만들어요.\n유료예요 (720p 약 0.35달러 · 1~3분). 진행할까요?")) return;
+    try {
+      await post("api/cast/animate", { set, id, source });
+      loadCast();
+      toast(`${ANIM_SRC[source]}로 움직이는 영상을 만들기 시작했어요`);
+    } catch (err) { toast(err.message === "없는 주소입니다" ? "서버가 예전 버전이에요. start.bat 을 다시 실행해 주세요" : err.message); }
+  } else if (e.target.closest("[data-change]")) {
+    if (animBusy(c)) return toast("움직이는 영상을 만드는 중이에요");
+    try {
+      await post("api/cast/change", { set, id, persona: $("[data-persona]", card).value });
+      loadCast();
+      if (c.status === "ok") toast("새 인물을 만드는 중이에요 · 지금 강사는 아래 보관함에 남아요");
+    } catch (err) { toast(err.message); }
+  } else if (e.target.closest("[data-delete]")) {
+    if (!confirm(`이 강사(${PERSONA[c.persona] || ""})를 보관함에서 지울까요?\n그림과 움직이는 영상 파일도 지워져요.`)) return;
+    try {
+      await post("api/cast/delete", { set, id });
+      if (castPick === key) setPick("");
+      loadCast();
+    } catch (err) { toast(err.message); }
+  }
+}
+$("#cands").addEventListener("click", onCand);
+$("#savedCands").addEventListener("click", onCand);
+const pickedCast = () => [...current(), ...savedList()].find((x) => keyOf(x) === castPick && x.status === "ok");
+
+// 사진이 없으면 null, 빠진 게 있으면 false (알려 주고)
+function castValue() {
+  const opts = () => ({ name: $("#castName").value.trim(), style: $("#castStyle").value, amount: $("#castAmount").value, ai: $("#castAi").checked });
+  if (castMode === "ai") {
+    const c = pickedCast();
+    return c ? { ai_cast: { set: c.set, id: c.id }, ...opts() } : null;
+  }
+  if (!cast.front && !cast.face && !cast.back) return null;
+  const fail = (msg) => { $("#castBox").open = true; toast(msg); return false; };
+  if (!cast.front && !cast.face) return fail("강사는 정면이나 얼굴 사진이 꼭 있어야 해요");
+  if (!$("#castConsent").checked) { $("#castConsent").focus(); return fail("본인이거나 사용 허락을 받은 인물인지 확인해 주세요"); }
+  return { batch, ...cast, ...opts(), consent: true };
+}
+function refreshChips() {
+  const n = mats.filter((m) => m.state !== "err").length + ($("#matLinks").value.trim() ? $("#matLinks").value.trim().split(/\n+/).length : 0);
+  $("#matOn").hidden = !(n || $("#matBrief").value.trim());
+  $("#matOn").textContent = n ? `${n}개` : "요청";
+  const aiPick = castMode === "ai" && !!pickedCast();
+  $("#castOn").hidden = !(aiPick || (castMode === "photo" && (cast.front || cast.face || cast.back)));
+  $("#castOn").textContent = aiPick ? "AI 강사 선택됨" : "켜짐";
+}
+function resetInputs() {
+  batch = newBatch(); mats.length = 0; $("#matList").innerHTML = "";
+  for (const id of ["matLinks", "matBrief"]) { $(`#${id}`).value = ""; localStorage.removeItem(id); }
+  for (const k in cast) cast[k] = null;
+  document.querySelectorAll("#castSlots .slot").forEach((el) => { el.classList.remove("on"); $(".pic", el).style.backgroundImage = ""; });
+  [["front", "머리부터 허리 아래까지"], ["face", "얼굴이 크게 · 밝게"], ["back", "선택 · 칠판 장면용"]].forEach(([k, t]) => { $(`#castSlots [data-slot="${k}"] small`).textContent = t; });
+  $("#castConsent").checked = false;
+  refreshChips();
+}
+refreshChips();
+setCastMode(castMode);
+loadCast();
+
+// ── 메타AI (선택) ── 메타 약관이 자동 조작을 금지해서, 질문 복사까지만 돕고 보내기는 사람이 한다
+$("#btnMeta").addEventListener("click", () => {
+  const today = new Date().toLocaleDateString("sv"), topic = $("#topic").value.trim();
+  const box = document.createElement("textarea"); // 휴대폰(http)에서는 clipboard API 가 없어 이 방식을 쓴다
+  box.value = `${today} 기준으로 웹검색해서, ${topic ? `'${topic}'을 5분 이상 이야기로 풀 만한 관점` : "지금 한국에서 관심이 오르는 주제"} 5개를 알려줘${topic ? "" : " (AI·과학·경제·생활·사회)"}. 각각 왜 뜨는지, 출처 링크, 5분 이상 이야기로 풀 만한 질문 한 줄.`;
+  box.style.cssText = "position:fixed;opacity:0";
+  document.body.append(box); box.select();
+  const ok = document.execCommand("copy");
+  box.remove();
+  if (!ok) return toast("질문을 복사하지 못했어요. 다시 눌러 주세요");
+  window.open("https://www.meta.ai/", "_blank", "noopener");
+});
 
 // ── 생성 버전 ──
 async function loadVariant() {
@@ -70,7 +401,7 @@ function jobHtml(j) {
   const note = j.progress || (j.log || []).at(-1) || "";
   const btn = j.slug && (wait || (j.kind === "render" && bad))
     ? `<span class="go" style="margin:0"><a class="btn" href="video.html?slug=${encodeURIComponent(j.slug)}">살펴보기</a><button class="btn primary" data-render="${esc(j.slug)}">영상 생성</button></span>` : "";
-  return `<div class="job ${bad ? "failed" : wait ? "done" : "active"}"><span class="pulse"></span><div><div class="t">${esc(j.topic || "주제 자동 선정 중")}</div>
+  return `<div class="job ${bad ? "failed" : wait ? "done" : "active"}"><span class="pulse"></span><div><div class="t">${esc(j.topic || (j.mode === "script" ? "내 대본으로 만드는 중" : "주제 자동 선정 중"))}${j.template ? `<a class="chip ok" href="${esc(j.template.url)}" target="_blank" rel="noopener">🎞️ 템플릿 · ${esc(j.template.kind_label)}</a>` : ""}${j.materials ? `<span class="chip ok">📎 자료 ${j.materials.files + j.materials.links}${j.materials.brief ? " · 요청" : ""}</span>` : ""}${j.presenter ? `<span class="chip ok">🎓 ${j.presenter.virtual ? "AI 강사" : "강사"}${j.presenter.name ? ` · ${esc(j.presenter.name)}` : ""}</span>` : ""}</div>
     <div class="s">${esc(sub)}${note ? ` · ${esc(note)}` : ""}</div><div class="steps-bar">${FLOW.slice(1).map((_, i) => `<i class="${i < at ? "on" : ""}"></i>`).join("")}</div></div>${btn}</div>`;
 }
 

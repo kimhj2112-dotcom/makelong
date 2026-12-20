@@ -68,6 +68,7 @@ class Scene:
         self.f = self.st["font"]
         self.a1, self.a2 = variant.get("accent", "#ff3d6e"), variant.get("accent2", "#7c5cff")
         self.ev = []
+        self.x0, self.x1 = 200, 1720  # 그래픽이 쓰는 가로 영역 — 강사가 옆에 서면 왼쪽으로 좁아진다
 
     # ── 기본 도형 ──
     def add(self, layer, t0, t1, text):
@@ -218,10 +219,12 @@ def g_chapter(s, g):
 
 def g_lower(s, g):
     t = clean(g["text"])
-    w = min(1500, s.width(t, 62) + 110)
+    room = min(1500, s.x1 - 110)  # 강사가 옆에 서 있으면 좁아진다
+    size = next((x for x in (62, 54, 46, 40) if s.width(t, x) + 110 <= room), 36)
+    w = min(room, s.width(t, size) + 110)
     s.shape(s.rrect(110, 745, w, 112), s.st["panel"], 0.25, alpha=0x28, layer=1)
     s.grow(110, 745, 12, 112, s.a1, 0.2, "y", 0.4)
-    s.text(156, 801, t, 62, an=4, t0=0.4, hl=g.get("keyword"))
+    s.text(156, 801, t, size, an=4, t0=0.4, hl=g.get("keyword"))
 
 
 def g_counter(s, g):
@@ -387,12 +390,99 @@ def g_subscribe(s, g):
         s.add(3, t, t + 0.9, f"{{\\an5\\pos({CX},635)\\bord6\\shad0\\1a&HFF&\\3c{col(WHITE)}\\3a&H40&\\t(0,900,\\fscx125\\fscy150\\3a&HFF&)\\p1}}" + s.rrect(0, 0, 420, 130, 65))
 
 
+def g_prompt(s, g):
+    """프롬프트 카드 — 강사가 설명하는 프롬프트가 한 글자씩 쳐지고, 있으면 결과가 이어서 나온다."""
+    x0, w = s.x0, s.x1 - s.x0
+    has_res = bool(clean(g.get("result", "")))
+    body = clean(g.get("text", ""))
+    box_h = (520 if has_res else 690) - 86 - 60
+    size, ln = 46, []
+    for size in (46, 42, 38, 34, 30, 27):  # 본문이 들어가는 가장 큰 글자
+        ln = s.wrap(body, size, w - 110, "sans")
+        if len(ln) * size * 1.45 <= box_h:
+            break
+    h = max(300, 86 + 60 + len(ln) * size * 1.45)
+    total = h + (244 if has_res else 0)
+    top = max(110, (900 - total) / 2)  # 자막 위 공간의 가운데
+    s.shape(s.rrect(x0, top, w, h, 30), "0B0C12", 0, alpha=0x30, layer=1, fx="\\fad(220,200)")
+    s.shape(s.rrect(x0, top, w, 86, 30), s.st["panel"], 0, alpha=0x10, layer=2, fx="\\fad(220,200)")
+    for k, c in enumerate(("FF5F57", "FEBC2E", "28C840")):  # 창 단추 셋
+        s.shape(s.rrect(x0 + 34 + k * 34, top + 32, 22, 22, 11), c, 0.1, layer=3)
+    chip = clean(g.get("tool") or "PROMPT")
+    cw = s.width(chip, 30) + 44
+    s.shape(s.rrect(x0 + 150, top + 22, cw, 44, 22), s.a1, 0.15, layer=3)
+    s.text(x0 + 150 + cw / 2, top + 44, chip, 30, ink(s.a1), t0=0.2, shad=0, enter="none", layer=4)
+    if g.get("title"):
+        tsz, tl = s.fit(g["title"], [40, 34, 30], w - cw - 230, 1)
+        s.text(x0 + 150 + cw + 26, top + 44, tl[0] if tl else "", tsz, SOFT, an=4, t0=0.25, shad=0, enter="none", layer=4)
+    # 본문: 줄 위치를 먼저 정하고 앞에서부터 글자를 늘려 간다 (타자 효과)
+    gap = size * 1.45
+    y0 = top + 86 + 36
+    total = sum(len(x) for x in ln) or 1
+    t0, dur = 0.45, min(max(1.2, total * 0.04), max(1.2, s.d * 0.55))
+    steps = min(total, 48)
+    base = s._base(size, WHITE, 7, "sans", 0, 0)
+    for k in range(1, steps + 1):
+        n = round(total * k / steps)
+        a, b = t0 + dur * (k - 1) / steps, t0 + dur * k / steps
+        left, last = n, 0
+        for i, line in enumerate(ln):
+            if left <= 0:
+                break
+            part = line[:left]
+            left -= len(line)
+            last = i
+            s.add(5, a, b, "{" + base + f"\\pos({x0 + 55},{y0 + i * gap:.0f})" + "}" + part + (f"{{\\1c{col(s.a1)}}}|" if left <= 0 else ""))
+    end = t0 + dur
+    for i, line in enumerate(ln):  # 다 친 뒤 — 강조 단어는 노랗게
+        txt = line.replace(clean(g["keyword"]), f"{{\\1c{col(YELLOW)}}}{clean(g['keyword'])}{{\\1c&HFFFFFF&}}", 1) if g.get("keyword") and clean(g["keyword"]) in line else line
+        s.add(5, end, s.d, "{" + base + f"\\pos({x0 + 55},{y0 + i * gap:.0f})" + "}" + txt)
+    for k in range(int((s.d - end) / 1.0)):  # 깜빡이는 커서
+        cx = x0 + 55 + s.width(ln[-1] if ln else "", size, "sans") + 6
+        s.add(6, end + k + 0.5, end + k + 1.0, "{" + base + f"\\pos({cx:.0f},{y0 + (len(ln) - 1) * gap:.0f})\\1c{col(s.a1)}" + "}|")
+    if has_res:
+        ry = top + h + 34
+        rt = end + 0.5
+        s.shape(f"m {x0 + 60} {ry - 22} l {x0 + 96} {ry + 14} {x0 + 132} {ry - 22}", YELLOW, rt, layer=4)
+        s.shape(s.rrect(x0, ry + 30, w, 180, 26), s.a2, rt, alpha=0x30, layer=1, fx="\\fad(200,160)")
+        s.text(x0 + 40, ry + 70, clean(g.get("result_label") or "결과"), 32, YELLOW, an=4, t0=rt + 0.1, shad=0)
+        size, rl = s.fit(g["result"], [46, 40, 34], w - 80, 2)
+        s.lines(x0 + 40, ry + 140, rl, size, t0=rt + 0.25, an=4, stagger=0.2)
+
+
+def g_board(s, g):
+    """강의 칠판 — 제목 + 말하는 동안 차례로 나오는 요점 (강사 옆 영역)."""
+    items = [clean(i if isinstance(i, str) else i.get("text", "")) for i in g.get("items", [])][:5]
+    x0, w = s.x0, s.x1 - s.x0
+    size, ln = s.fit(g.get("title", ""), [68, 60, 52, 44], w - 120, 2)
+    head = len(ln) * size * 1.22 + 60
+    ph = min(700, max(320, head + 70 + len(items) * 110 + 30))
+    top = max(110, (900 - ph) / 2)
+    s.shape(s.rrect(x0, top, w, ph, 30), "14301F" if s.st["font"] == "serif" else "0F2A22", 0, alpha=0x20, layer=1, fx="\\fad(240,200)")
+    s.shape(s.rrect(x0 + 18, top + 18, w - 36, ph - 36, 22), "FFFFFF", 0, alpha=0xEE, layer=2, fx="\\fad(240,200)")
+    ty = top + 50 + size * 0.6 + (len(ln) - 1) * size * 0.61
+    s.lines(x0 + 60, ty, ln, size, t0=0.2, an=4, hl=g.get("keyword"))
+    s.grow(x0 + 60, ty + len(ln) * size * 0.62 + 10, 220, 8, s.a1, 0.5, dur=0.5)
+    if not items:
+        return
+    start = ty + len(ln) * size * 0.62 + 50
+    row = min(110, (top + ph - 40 - start) / len(items))
+    for k, (it, t) in enumerate(zip(items, s.spread(len(items)))):
+        y = start + (k + 0.5) * row
+        s.shape(s.rrect(x0 + 64, y - 11, 22, 22, 11), s.a1 if k % 2 == 0 else s.a2, t, layer=4)
+        size, il = s.fit(it, [50, 44, 38, 32], w - 190, 1)
+        s.text(x0 + 110, y, " ".join(il), size, an=4, t0=t + 0.05, hl=g.get("keyword"))
+
+
 GRAPHICS = {  # 종류 → (함수, 꼭 있어야 하는 필드)
     "title": (g_title, ["text"]), "chapter": (g_chapter, ["text"]), "lower": (g_lower, ["text"]),
     "counter": (g_counter, ["value"]), "bars": (g_bars, ["items"]), "line": (g_line, ["points"]), "ring": (g_ring, ["value"]),
     "versus": (g_versus, ["a", "b"]), "list": (g_list, ["items"]), "timeline": (g_timeline, ["items"]),
     "flow": (g_flow, ["steps"]), "quote": (g_quote, ["text"]), "subscribe": (g_subscribe, []),
+    "prompt": (g_prompt, ["text"]), "board": (g_board, ["title"]),
 }
+# 강사가 옆에 서 있는(stage · full) 장면에 같이 쓸 수 있는 그래픽 — 나머지는 화면을 다 쓰므로 강사를 작은 화면(pip)으로
+BESIDE_PRESENTER = {"prompt", "board", "lower"}
 
 
 def transition(s, first, last, chapter):
@@ -440,6 +530,9 @@ def build(scene, dur, variant, captions, first=False, last=False, new_section=Fa
     """장면 하나 → ASS 전체 글."""
     s = Scene(dur, variant)
     g = scene.get("graphic") or {}
+    side = (scene.get("presenter") or {}).get("mode") == "stage"
+    if side:  # 강사가 오른쪽에 서 있다 → 그래픽은 왼쪽
+        s.x0, s.x1 = 90, 1180
     if g.get("type") in GRAPHICS:
         GRAPHICS[g["type"]][0](s, g)
     if variant.get("motion") == "cinema":
@@ -449,6 +542,6 @@ def build(scene, dur, variant, captions, first=False, last=False, new_section=Fa
         s.text(W - 60, 46 if variant.get("motion") != "cinema" else 96, "자료: " + clean(g["source"]), 26, SOFT, an=6, t0=0.5, enter="none")
     for c0, c1, txt in captions:
         y = 972 if variant.get("motion") == "cinema" else 985
-        s.add(15, c0, c1, "{" + s._base(54, WHITE, 5, "sans", 5, 2) + f"\\pos({CX},{y})\\fad(60,0)" + "}" + clean(txt))
+        s.add(15, c0, c1, "{" + s._base(54, WHITE, 5, "sans", 5, 2) + f"\\pos({650 if side else CX},{y})\\fad(60,0)" + "}" + clean(txt))
     transition(s, first, last, new_section)
     return HEAD + "\n".join(s.ev) + "\n"

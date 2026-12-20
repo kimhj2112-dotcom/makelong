@@ -9,6 +9,7 @@ import math
 import shutil
 import sys
 import time
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -77,12 +78,120 @@ def background(video, i, dur):
             [f"[0:v]scale={W}:{H},vignette=PI/6,setsar=1[bg]"])
 
 
+# ───────────── 강사 (인물 사진으로 만든 설명하는 사람) ─────────────
+# stage = 오른쪽에 서서 왼쪽 그래픽(prompt·board)을 설명 · full = 가운데 크게 · pip = 오른쪽 아래 둥근 작은 화면 (어떤 그래픽과도)
+BOX = {"stage": (720, 960), "full": (900, 990), "pip": (300, 300)}
+
+
+def cast(video, i):
+    """(mode, [(포즈, 파일)], 투명 배경 포즈들) 또는 None."""
+    p = video["scenes"][i].get("presenter")
+    c = video.get("presenter") or {}
+    if not p or not c.get("poses"):
+        return None
+    mode = p.get("mode") if p.get("mode") in BOX else "stage"
+    have = c["poses"]
+    pose = p.get("pose") or ("face" if mode == "pip" and "face" in have else next((x for x in ("explain", "front", "face") if x in have), next(iter(have))))
+    files = [(x, VIDEOS / video["slug"] / have[x]) for x in ([pose] if isinstance(pose, str) else pose) if x in have]
+    files = [(x, f) for x, f in files if f.is_file()]
+    if mode == "pip" and any(f.suffix != ".webm" for _, f in files):  # 둥근 작은 화면은 사진 포즈만
+        files = [(x, f) for x, f in files if f.suffix != ".webm"]
+    elif mode == "pip" and files:  # 움직이는 포즈만 골랐으면 정지 포즈로 바꾼다
+        still_pose = next((x for x in ("face", "front", "explain") if x in have and not have[x].endswith(".webm")), None)
+        files = [(still_pose, VIDEOS / video["slug"] / have[still_pose])] if still_pose else []
+    return (mode, files, set(c.get("keyed") or [])) if files else None
+
+
+def pip_image(fp, keyed, accent, out):
+    """둥근 작은 화면 — 머리와 어깨가 보이게 자른다."""
+    from PIL import Image, ImageDraw
+    im = Image.open(fp).convert("RGBA")
+    w, h = im.size
+    side = min(w, int(h * 0.62)) if keyed else min(w, h)
+    top = 0 if keyed else int((h - side) * 0.25)
+    im = im.crop(((w - side) // 2, top, (w - side) // 2 + side, top + side)).resize((272, 272))
+    a = accent.lstrip("#")
+    ring = tuple(int(a[k:k + 2], 16) for k in (0, 2, 4)) + (255,)
+    can = Image.new("RGBA", (300, 300), (0, 0, 0, 0))
+    d = ImageDraw.Draw(can)
+    d.ellipse((0, 0, 299, 299), fill=ring)
+    d.ellipse((12, 12, 287, 287), fill=(18, 18, 28, 255))
+    mask = Image.new("L", (272, 272), 0)
+    ImageDraw.Draw(mask).ellipse((2, 2, 269, 269), fill=255)
+    if keyed:
+        mask = Image.fromarray(np.minimum(np.asarray(mask), np.asarray(im.getchannel("A"))))
+    can.paste(im, (14, 14), mask)
+    can.save(out)
+    return out
+
+
+def presenter(video, tl, i, n0, work):
+    """ffmpeg 입력 · 준비 필터 · 겹치기(base→out) 함수 · 그래픽 위에 얹는지. 강사가 없으면 None."""
+    info = cast(video, i)
+    if not info:
+        return None
+    mode, files, keyed = info
+    win = tl[i]
+    dur, caps = win["dur"], win["caps"]
+    if mode == "pip":
+        accent = (video.get("variant") or {}).get("accent", "#ff3d6e")
+        files = [(x, pip_image(f, x in keyed, accent, work / f"pip_{i:03d}_{x}.png")) for x, f in files]
+    # 문장(자막 한 줄)마다 포즈를 바꿔 말하는 느낌을 준다
+    cuts = [0.0] + ([c[0] for c in caps[1:]] if len(files) > 1 else []) + [dur + 1]
+    segs = [(a, b, k % len(files)) for k, (a, b) in enumerate(zip(cuts, cuts[1:])) if b > a]
+    uses = {}
+    for _, _, j in segs:
+        uses[j] = uses.get(j, 0) + 1
+    args, prep, n = [], [], n0
+    bw, bh = BOX[mode]
+    for j, (x, f) in enumerate(files):
+        if j not in uses:
+            continue
+        moving = Path(f).suffix == ".webm"  # 움직이는 강사 (배경 뺀 왕복 반복 영상)
+        args += (["-c:v", "libvpx-vp9", "-stream_loop", "-1", "-t", f"{dur + 1:.2f}", "-i", f] if moving else ["-loop", "1", "-framerate", FPS, "-t", f"{dur + 1:.2f}", "-i", f])
+        card = mode != "pip" and x not in keyed
+        w, h = (int(bw * 0.82), int(bh * 0.78)) if card else (bw, bh)
+        lab = [f"p{j}_{k}" for k in range(uses[j])]
+        prep.append(f"[{n}:v]" + (f"fps={FPS}," if moving else "") + f"scale=w={w}:h={h}:force_original_aspect_ratio=decrease,format=rgba"
+                    + (f",split={uses[j]}" if uses[j] > 1 else "") + "".join(f"[{x}]" for x in lab))
+        uses[j] = lab
+        n += 1
+    prev = cast(video, i - 1) if i else None
+    enter = not prev or prev[0] != mode
+    # 정지 사진은 움직이지 않는다 — overlay 는 정수 픽셀로만 놓여서, 작은 끄덕임·숨쉬기가 1px씩 튀며 떨려 보였다.
+    # 말하는 느낌은 자막 줄마다 바뀌는 포즈가 낸다. 들어올 때 밀려오는 움직임(slide)만 남긴다.
+    bob = "0"
+    slide = "+520*pow(max(0,1-t/0.45),2)" if enter else ""
+    pos = {"stage": (f"W-w-50{slide}", f"H-h+24+{bob}"), "full": ("(W-w)/2", f"H-h+24+{bob}" + ("+380*pow(max(0,1-t/0.45),2)" if enter else "")),
+           "pip": (f"W-w-46{slide}", f"585+({bob})/2")}[mode]
+    pos_card = (f"W-w-70{slide}", f"(H-h)/2-50+{bob}")
+
+    def chain(base, out):
+        cur, parts = base, []
+        for k, (a, b, j) in enumerate(segs):
+            x, y = pos_card if mode != "pip" and files[j][0] not in keyed else pos
+            nxt = out if k == len(segs) - 1 else f"[pv{k}]"
+            parts.append(f"{cur}[{uses[j].pop(0)}]overlay=x='{x}':y='{y}':enable='between(t,{a:.2f},{b:.2f})'{nxt}")
+            cur = nxt
+        return ";".join(parts)
+
+    return args, prep, chain, mode == "pip"
+
+
 def scene_args(video, tl, i, work):
     sc, win = video["scenes"][i], tl[i]
     ass = build(sc, win["dur"], video.get("variant") or {}, win["caps"], first=i == 0, last=i == len(tl) - 1, new_section=bool(sc.get("section")))
     (work / f"s{i:03d}.ass").write_text(ass, encoding="utf-8")
     args, flt = background(video, i, win["dur"])
-    return args, ";".join([*flt, f"[bg]ass=s{i:03d}.ass,format=yuv420p[v]"])
+    p = presenter(video, tl, i, sum(1 for x in args if x == "-i"), work)
+    if not p:
+        return args, ";".join([*flt, f"[bg]ass=s{i:03d}.ass,format=yuv420p[v]"])
+    pargs, prep, chain, over = p
+    if over:  # 작은 화면은 그래픽 위에
+        tail = [f"[bg]ass=s{i:03d}.ass[g]", chain("[g]", "[gp]"), "[gp]format=yuv420p[v]"]
+    else:  # 서 있는 강사는 그래픽·자막 아래에
+        tail = [chain("[bg]", "[bp]"), f"[bp]ass=s{i:03d}.ass,format=yuv420p[v]"]
+    return args + pargs, ";".join([*flt, *prep, *tail])
 
 
 def render_scene(video, tl, i, work):

@@ -1,0 +1,1125 @@
+{
+  "slug": "2026-12-08-padding-challenge",
+  "date": "2026-12-08",
+  "topic": "패딩 입고 춤추면 더 귀여운 이유 · 크리스마스 4색 패딩 챌린지",
+  "title": "패딩 입고 춤추면 더 귀여운 이유❄️ 크리스마스 4색 패딩 챌린지 코디 + 매장 앞 촬영 꿀팁",
+  "minutes": 10,
+  "variant": {
+    "version": 3,
+    "angle": "story",
+    "motion": "cinema",
+    "music": "synthwave",
+    "voice": "calm_m",
+    "route": "balance",
+    "accent": "#e8c07d",
+    "accent2": "#8e44ad",
+    "seed": 4862,
+    "voice_engine": "edge"
+  },
+  "refs": [],
+  "scenes": [
+    {
+      "section": "오프닝",
+      "narration": "여러분, 패딩 입고 춤추면 둔해 보일 것 같죠? 저도 그렇게 생각했어요. 근데 방금 보신 장면, 귀엽지 않았나요?",
+      "graphic": {
+        "type": "title",
+        "kicker": "크리스마스 4색 패딩 챌린지",
+        "text": "패딩 입고 춤추면?",
+        "sub": "오히려 귀여움 폭발",
+        "keyword": "귀여움"
+      },
+      "footage": {
+        "query": "snow friends",
+        "rejected": [
+          "36092681"
+        ],
+        "clips": [
+          {
+            "id": "6616065",
+            "file": "clips/6616065.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/6616065/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "오늘은 친구들이랑 크리스마스 패딩 챌린지 찍을 때 필요한 거, 딱 세 가지만 알려 드릴게요. 색깔로 팀 나누는 법, 매장 앞에서 얼굴 안 어둡게 찍는 법, 그리고 추운 날 폰이 꺼지지 않게 하는 법이에요.",
+      "graphic": {
+        "type": "list",
+        "title": "오늘 알려 드릴 세 가지",
+        "items": [
+          "색깔로 팀 나누기",
+          "매장 앞, 얼굴 밝게 찍기",
+          "추운 날 폰 지키기"
+        ],
+        "keyword": "세 가지"
+      }
+    },
+    {
+      "narration": "마지막에는 네 가지 코디로 풀버전 챌린지도 보여 드릴 테니까 끝까지 함께해 주세요!",
+      "graphic": {
+        "type": "lower",
+        "text": "4색 코디 풀버전 챌린지까지"
+      },
+      "footage": {
+        "query": "christmas friends",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "6111168",
+            "file": "clips/6111168.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/6111168/",
+            "sec": 11.0
+          }
+        ]
+      }
+    },
+    {
+      "section": "패딩 입고 춤추면 왜 더 귀여울까",
+      "narration": "자, 같은 동작인데 한번 비교해 볼게요. 왼쪽은 얇은 니트, 오른쪽은 패딩이에요. 오른쪽이 훨씬 커 보이죠?",
+      "graphic": {
+        "type": "versus",
+        "a": {
+          "name": "얇은 니트",
+          "value": "동작 그대로"
+        },
+        "b": {
+          "name": "패딩",
+          "value": "동작이 커 보임"
+        }
+      }
+    },
+    {
+      "narration": "패딩은 몸을 둥글게 감싸고 있어서, 팔을 한 번만 흔들어도 소매랑 몸판이 같이 출렁여요. 작은 동작도 크게 보이는 거예요.",
+      "graphic": {
+        "type": "lower",
+        "text": "작은 동작도 크게",
+        "keyword": "크게"
+      },
+      "footage": {
+        "query": "puffer jacket",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "7140114",
+            "file": "clips/7140114.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/7140114/",
+            "sec": 10.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "그래서 패딩 챌린지는 어려운 안무가 필요 없어요. 오히려 동작이 복잡하면 패딩 속에 묻혀서 잘 안 보여요.",
+      "footage": {
+        "query": "snow dancing",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "11014127",
+            "file": "clips/11014127.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/11014127/",
+            "sec": 11.4
+          }
+        ]
+      }
+    },
+    {
+      "narration": "어깨 들썩이기, 양팔 크게 흔들기, 제자리 점프. 이렇게 크고 단순한 동작 세 개만 맞춰도 화면이 꽉 차요.",
+      "graphic": {
+        "type": "list",
+        "title": "크고 단순한 동작 3개",
+        "items": [
+          "어깨 들썩이기",
+          "양팔 크게 흔들기",
+          "제자리 점프"
+        ],
+        "keyword": "단순한"
+      }
+    },
+    {
+      "narration": "그리고 하나 더. 칼군무가 조금 안 맞아도 괜찮아요. 퐁실퐁실 움직이는 모습 자체가 귀여워서, 살짝 엇박자도 오히려 자연스럽게 보이거든요. 그럼 이제 진짜 중요한 거, 친구들이랑 무슨 색을 입을지부터 정해 볼까요?",
+      "graphic": {
+        "type": "lower",
+        "text": "엇박자도 괜찮아요"
+      },
+      "footage": {
+        "query": "friends dancing",
+        "count": 2,
+        "rejected": [],
+        "clips": [
+          {
+            "id": "5885986",
+            "file": "clips/5885986.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/5885986/",
+            "sec": 19.3
+          },
+          {
+            "id": "8644132",
+            "file": "clips/8644132.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/8644132/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "section": "크리스마스 단체 챌린지, 색깔별로 팀 나누기",
+      "narration": "친구 넷이서 다 검정 패딩 입고 서면 어떻게 될까요? 네, 화면이 이렇게 한 덩어리가 돼요. 누가 누군지도 잘 안 보이죠.",
+      "graphic": {
+        "type": "chapter",
+        "no": "챕터 2",
+        "text": "색깔별로 팀 나누기",
+        "keyword": "색깔"
+      },
+      "footage": {
+        "query": "black coats",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "7653877",
+            "file": "clips/7653877.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/7653877/",
+            "sec": 16.2
+          }
+        ]
+      }
+    },
+    {
+      "narration": "단체 챌린지의 첫 번째 규칙은 이거예요. 한 사람에 한 색. 색이 안 겹치면 동선이 바뀌어도 각자 자리가 딱 보여요.",
+      "graphic": {
+        "type": "versus",
+        "a": {
+          "name": "모두 검정",
+          "value": "한 덩어리"
+        },
+        "b": {
+          "name": "한 사람 한 색",
+          "value": "자리가 보여요"
+        }
+      }
+    },
+    {
+      "narration": "색을 고를 때 참고할 소식이 있어요. 팬톤이 2026년 올해의 색으로 고른 게 '클라우드 댄서'라는 흰색이었어요.",
+      "graphic": {
+        "type": "lower",
+        "text": "2026 올해의 색 · 클라우드 댄서",
+        "keyword": "클라우드 댄서"
+      },
+      "footage": {
+        "query": "white puffer",
+        "rejected": [
+          "39057002"
+        ],
+        "clips": [
+          {
+            "id": "7026845",
+            "file": "clips/7026845.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/7026845/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "디자인 매체 디진은 이 색을 \"회색빛이 도는 절제된 흰색\"이라고 소개했고요.",
+      "graphic": {
+        "type": "quote",
+        "text": "회색빛이 도는 절제된 흰색",
+        "by": "Dezeen (2025.12)",
+        "keyword": "흰색"
+      }
+    },
+    {
+      "narration": "패션 매체 패션유나이티드에 따르면, 팬톤이 올해의 색으로 흰색을 고른 건 이번이 처음이었대요. 그러니까 올겨울 흰 패딩은 '올해의 색'을 그대로 입는 셈이에요.",
+      "graphic": {
+        "type": "lower",
+        "text": "올해의 색 첫 흰색",
+        "keyword": "첫 흰색"
+      },
+      "footage": {
+        "query": "snow white",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "35558770",
+            "file": "clips/35558770.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/35558770/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "그리고 바로 지난주, 12월 1일에 2027년 올해의 색도 나왔어요. 청록빛 '아쿠아 스플래시'예요. 다섯 명이 모인다면 다섯 번째 팀은 청록으로 가 보는 것도 좋아요.",
+      "graphic": {
+        "type": "timeline",
+        "title": "팬톤 올해의 색",
+        "items": [
+          {
+            "when": "2026",
+            "text": "클라우드 댄서 · 흰색"
+          },
+          {
+            "when": "2027",
+            "text": "아쿠아 스플래시 · 청록"
+          }
+        ],
+        "source": "Dezeen · FashionUnited"
+      }
+    },
+    {
+      "narration": "패션 매거진 W 코리아는 지난겨울부터 \"컬러 패딩의 시대\"라고 했어요. 핑크 계열이랑 비비드한 색을 추천하면서, 블랙·화이트·그레이는 이런 색을 받쳐 주는 기본색으로 봤고요.",
+      "graphic": {
+        "type": "quote",
+        "text": "블랙 패딩은 이제 그만, 컬러 패딩의 시대",
+        "by": "W Korea (2025.10)",
+        "keyword": "컬러 패딩"
+      },
+      "footage": {
+        "query": "colorful jackets",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "6784527",
+            "file": "clips/6784527.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/6784527/",
+            "sec": 8.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "그래서 제가 추천하는 공식은 이거예요. 흰색·분홍·보라·블랙. 흰색은 빛을 제일 잘 받으니까 가운데. 분홍은 그 옆.",
+      "graphic": {
+        "type": "list",
+        "title": "4색 자리 공식",
+        "items": [
+          "흰색 · 가운데",
+          "분홍 · 가운데 옆",
+          "보라 · 바깥",
+          "블랙 · 맨 바깥"
+        ],
+        "keyword": "가운데"
+      }
+    },
+    {
+      "narration": "보라는 바깥쪽. 블랙은 화면에서 잘 묻히니까 가장 바깥이나 뒤쪽이에요. 세 명이면 흰색·분홍·블랙, 다섯 명이면 여기에 청록을 더하세요.",
+      "graphic": {
+        "type": "versus",
+        "a": {
+          "name": "3명",
+          "value": "흰·분홍·블랙"
+        },
+        "b": {
+          "name": "5명",
+          "value": "4색 + 청록"
+        }
+      }
+    },
+    {
+      "narration": "마지막 꿀팁! 색은 다 달라도 비니나 목도리 하나는 같은 색으로 맞춰 보세요. 그것만으로 '우리 한 팀이에요' 느낌이 확 살아요. 자, 팀 색을 정했으면 이제 각자 어떻게 입을지 볼까요?",
+      "graphic": {
+        "type": "lower",
+        "text": "소품 하나는 같은 색으로",
+        "keyword": "같은 색"
+      },
+      "footage": {
+        "query": "knit beanie",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "7026832",
+            "file": "clips/7026832.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/7026832/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "section": "흰색·분홍·보라·블랙 패딩 코디 4종",
+      "narration": "첫 번째, 흰색 패딩. 콘셉트는 눈사람이에요. 크림색 와이드 팬츠에 흰 운동화를 신으면 몸 전체가 한 덩어리로 이어져서 키가 커 보여요.",
+      "graphic": {
+        "type": "chapter",
+        "no": "챕터 3",
+        "text": "흰색 · 눈사람 무드",
+        "keyword": "흰색"
+      },
+      "footage": {
+        "query": "white jacket",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "7304451",
+            "file": "clips/7304451.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/7304451/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "대신 흰색은 조명을 정면으로 받으면 하얗게 날아가요. 찍을 때는 빛이 비스듬히 오는 자리에 서 주세요.",
+      "graphic": {
+        "type": "lower",
+        "text": "흰색은 빛이 비스듬히 오는 자리"
+      },
+      "footage": {
+        "query": "night street",
+        "rejected": [
+          "19929811"
+        ],
+        "clips": [
+          {
+            "id": "31251626",
+            "file": "clips/31251626.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/31251626/",
+            "sec": 10.3
+          }
+        ]
+      }
+    },
+    {
+      "narration": "두 번째, 분홍 패딩. 딸기우유 무드예요. 하의는 흰색이나 연회색으로 차분하게 두세요. 아래까지 분홍이면 과해 보이거든요. 흰 머플러 하나 두르면 얼굴도 환해 보여요.",
+      "graphic": {
+        "type": "list",
+        "title": "분홍 · 딸기우유 무드",
+        "items": [
+          "하의는 흰색·연회색",
+          "아래까지 분홍은 과해요",
+          "흰 머플러로 얼굴 환하게"
+        ],
+        "keyword": "분홍"
+      },
+      "footage": {
+        "query": "pink jacket",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "8738392",
+            "file": "clips/8738392.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/8738392/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "세 번째, 보라 패딩. 오묘한 키치 무드예요. 보라는 은색이랑 찰떡이에요. 귀마개나 작은 가방 하나만 메탈 소재로 맞춰도, 조명 받을 때 반짝이는 포인트가 생겨요.",
+      "graphic": {
+        "type": "lower",
+        "text": "보라 + 은색 소품 하나",
+        "keyword": "은색"
+      },
+      "footage": {
+        "query": "purple jacket",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "7297264",
+            "file": "clips/7297264.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/7297264/",
+            "sec": 11.7
+          }
+        ]
+      }
+    },
+    {
+      "narration": "네 번째, 블랙 패딩. 시크한 스트릿 무드예요. 블랙은 화면에서 진짜 잘 묻혀요. 그래서 빨강·초록 체크 목도리나 산타 모자처럼 크리스마스 색 소품을 꼭 하나 더해 주세요. 시선이 얼굴 쪽으로 올라와요.",
+      "graphic": {
+        "type": "list",
+        "title": "블랙 · 스트릿 무드",
+        "items": [
+          "빨강·초록 체크 목도리",
+          "산타 모자",
+          "시선을 얼굴 쪽으로"
+        ],
+        "keyword": "블랙"
+      },
+      "footage": {
+        "query": "christmas scarf",
+        "rejected": [
+          "29883959"
+        ],
+        "clips": [
+          {
+            "id": "6265447",
+            "file": "clips/6265447.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/6265447/",
+            "sec": 18.8
+          }
+        ]
+      }
+    },
+    {
+      "narration": "아, 그리고 챌린지 때문에 패딩을 새로 산다면 이것도 꼭 보세요. 한국소비자원이 온라인에서 파는 구스다운 패딩 24개를 조사했더니, 5개가 거위털 80% 이상이라는 기준을 못 채웠대요.",
+      "graphic": {
+        "type": "counter",
+        "value": "24개 중 5개",
+        "label": "거위털 80% 기준 미달",
+        "keyword": "5개",
+        "source": "한국소비자원 · 한경매거진 (2025.12)"
+      }
+    },
+    {
+      "narration": "거위털이 6%대인 제품도 있었고요. 한경매거진에 나온 내용이에요. 살 때는 라벨에서 충전재가 거위털인지 오리털인지, 솜털이랑 깃털 비율이 얼마인지 꼭 확인하세요.",
+      "graphic": {
+        "type": "bars",
+        "title": "거위털 비율",
+        "items": [
+          {
+            "label": "기준",
+            "value": 80
+          },
+          {
+            "label": "6%대 제품",
+            "value": 6.6
+          }
+        ],
+        "unit": "%",
+        "source": "한국소비자원 · 한경매거진 (2025.12)"
+      }
+    },
+    {
+      "narration": "예쁘게 찍히는 것도 중요하지만 따뜻해야 오래 찍잖아요. 옷은 준비 끝! 그럼 이제 어디서, 어떻게 찍어야 할까요?",
+      "graphic": {
+        "type": "lower",
+        "text": "라벨: 거위털? 오리털? 솜털 비율?"
+      },
+      "footage": {
+        "query": "clothing label",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "9594358",
+            "file": "clips/9594358.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/9594358/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "section": "매장 앞에서 찍을 때 꿀팁: 조명·배경·인원수",
+      "narration": "매장 앞 트리, 진짜 예쁘죠. 근데 여기서 제일 많이 하는 실수가 있어요. 바로 화려한 쇼윈도를 등지고 서는 거예요. 그러면 배경만 밝고 얼굴은 시커멓게 나와요. 왼쪽처럼요.",
+      "graphic": {
+        "type": "versus",
+        "a": {
+          "name": "쇼윈도를 등지면",
+          "value": "얼굴 어둡게"
+        },
+        "b": {
+          "name": "조명을 얼굴 앞에",
+          "value": "얼굴 환하게"
+        }
+      },
+      "footage": {
+        "query": "shop window",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "3335760",
+            "file": "clips/3335760.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/3335760/",
+            "sec": 5.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "첫 번째 꿀팁, 조명은 얼굴 앞에. 쇼윈도나 트리 조명이 찍히는 사람 얼굴 앞쪽에 오도록 서 보세요. 유리 앞에서는 폰을 정면 말고 비스듬히 드세요. 그래야 유리에 찍는 사람 모습이 안 비쳐요.",
+      "graphic": {
+        "type": "lower",
+        "text": "꿀팁 1 · 조명은 얼굴 앞에",
+        "keyword": "얼굴 앞"
+      },
+      "footage": {
+        "query": "christmas window",
+        "rejected": [
+          "30339607"
+        ],
+        "clips": [
+          {
+            "id": "35487667",
+            "file": "clips/35487667.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/35487667/",
+            "sec": 5.4
+          }
+        ]
+      }
+    },
+    {
+      "narration": "두 번째 꿀팁, 배경은 하나만. 폰은 낮게. 트리, 리스, 쇼윈도 중에 딱 하나만 크게 넣으세요. 다 담으면 4색 패딩이 묻혀요.",
+      "graphic": {
+        "type": "lower",
+        "text": "꿀팁 2 · 배경은 하나만",
+        "keyword": "하나만"
+      },
+      "footage": {
+        "query": "christmas wreath",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "6098176",
+            "file": "clips/6098176.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/6098176/",
+            "sec": 9.1
+          }
+        ]
+      }
+    },
+    {
+      "narration": "그리고 폰은 허리에서 가슴 사이 높이로 낮게 잡아 보세요. 다리가 길어 보이고, 뒤쪽 조명도 머리 위로 예쁘게 들어와요.",
+      "graphic": {
+        "type": "list",
+        "title": "폰은 허리~가슴 높이",
+        "items": [
+          "다리가 길어 보여요",
+          "조명이 머리 위로"
+        ],
+        "keyword": "허리~가슴"
+      }
+    },
+    {
+      "narration": "세 번째 꿀팁, 인원수는 3명에서 5명. 세 명은 삼각형, 네 명은 앞에 둘 뒤에 둘, 다섯 명은 V자가 제일 무난해요. 아까 말한 대로 흰색이 가운데, 블랙이 바깥이에요.",
+      "graphic": {
+        "type": "flow",
+        "title": "꿀팁 3 · 인원별 대형",
+        "steps": [
+          "3명 · 삼각형",
+          "4명 · 앞 둘 뒤 둘",
+          "5명 · V자"
+        ]
+      }
+    },
+    {
+      "narration": "네 번째는 꿀팁이라기보다 매너예요. 가게 바로 앞에서 찍을 땐 직원분께 먼저 한마디 양해를 구하세요. 출입구랑 지나다니는 길은 꼭 비워 두시고요. 지나가던 분 얼굴이 크게 잡혔다면 올리기 전에 잘라 주세요.",
+      "graphic": {
+        "type": "lower",
+        "text": "촬영 전 한마디 양해",
+        "keyword": "양해"
+      },
+      "footage": {
+        "query": "store entrance",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "6641343",
+            "file": "clips/6641343.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/6641343/",
+            "sec": 18.4
+          }
+        ]
+      }
+    },
+    {
+      "narration": "마지막, 이거 진짜 중요해요. 추운 날 폰 꺼지는 거 겪어 보셨죠? 애플 지원 문서를 보면, 아이폰은 주변 온도 0도에서 35도 사이에서 쓰도록 설계됐대요.",
+      "graphic": {
+        "type": "counter",
+        "value": "0~35℃",
+        "label": "아이폰이 설계된 주변 온도",
+        "source": "Apple 지원 (2026.5)"
+      }
+    },
+    {
+      "narration": "이보다 추우면 배터리 사용 시간이 잠깐 줄거나 기기가 꺼질 수도 있고, 충전이 안 될 수도 있어요. 따뜻한 데 오면 다시 돌아오긴 하지만요.",
+      "graphic": {
+        "type": "list",
+        "title": "0℃보다 추우면",
+        "items": [
+          "배터리 시간이 잠깐 줄어요",
+          "기기가 꺼질 수 있어요",
+          "충전이 안 될 수 있어요"
+        ],
+        "source": "Apple 지원 (2026.5)"
+      }
+    },
+    {
+      "narration": "그러니까 촬영 직전까지 폰은 패딩 안주머니에 넣어 두세요. 그리고 테이크는 짧게 끊어 찍으세요.",
+      "graphic": {
+        "type": "lower",
+        "text": "폰은 안주머니에, 테이크는 짧게",
+        "keyword": "안주머니"
+      },
+      "footage": {
+        "query": "phone snow",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "6612922",
+            "file": "clips/6612922.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/6612922/",
+            "sec": 15.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "사람도 챙겨야죠. 기상청은 아침 최저기온 영하 12도 이하가 이틀 이상 이어질 것 같으면 한파주의보를 내요.",
+      "graphic": {
+        "type": "counter",
+        "value": "영하 12℃",
+        "label": "이틀 이상 이어지면 한파주의보",
+        "source": "기상청 날씨누리"
+      }
+    },
+    {
+      "narration": "이런 날 나갈 땐 내복, 목도리, 모자, 장갑으로 드러나는 곳을 따뜻하게 하라고 안내하고요. 한파특보가 내려진 날엔 매장 안이나 실내 트리 앞으로 옮겨서 찍는 걸 추천해요. 자, 이제 다 배웠으니까 진짜로 해 볼까요?",
+      "graphic": {
+        "type": "list",
+        "title": "한파 외출 준비",
+        "items": [
+          "내복",
+          "목도리",
+          "모자",
+          "장갑"
+        ],
+        "source": "기상청 날씨누리"
+      },
+      "footage": {
+        "query": "winter gloves",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "6816960",
+            "file": "clips/6816960.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/6816960/",
+            "sec": 20.0
+          }
+        ]
+      }
+    },
+    {
+      "section": "직접 코디하고 챌린지 시연",
+      "narration": "저희가 오늘 알려 드린 그대로 입어 봤어요. 흰색은 크림 팬츠, 분홍은 연회색 하의, 보라는 은색 귀마개, 블랙은 빨강 체크 목도리. 그리고 네 명 다 크림색 비니로 맞췄어요.",
+      "graphic": {
+        "type": "list",
+        "title": "오늘의 4색 코디",
+        "items": [
+          "WHITE · 크림 팬츠",
+          "PINK · 연회색 하의",
+          "PURPLE · 은색 귀마개",
+          "BLACK · 빨강 체크 목도리",
+          "다 같이 · 크림색 비니"
+        ]
+      }
+    },
+    {
+      "narration": "동작은 딱 세 개예요. 천천히 한 번 같이 해 볼게요. 하나, 둘에 어깨 들썩. 셋, 넷에 양팔 크게 흔들기. 다섯, 여섯에 제자리 점프 두 번. 일곱, 여덟에 가운데로 모이면서 엔딩 포즈!",
+      "graphic": {
+        "type": "timeline",
+        "title": "8카운트 안무",
+        "items": [
+          {
+            "when": "1·2",
+            "text": "어깨 들썩"
+          },
+          {
+            "when": "3·4",
+            "text": "양팔 크게 흔들기"
+          },
+          {
+            "when": "5·6",
+            "text": "제자리 점프 두 번"
+          },
+          {
+            "when": "7·8",
+            "text": "가운데로 모여 엔딩 포즈"
+          }
+        ]
+      }
+    },
+    {
+      "narration": "어때요, 쉽죠? 패딩 입으면 이게 두 배로 귀여워 보여요. 그럼 풀버전 갑니다!",
+      "footage": {
+        "query": "group dance",
+        "count": 2,
+        "rejected": [],
+        "clips": [
+          {
+            "id": "14691541",
+            "file": "clips/14691541.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/14691541/",
+            "sec": 20.0
+          },
+          {
+            "id": "7894322",
+            "file": "clips/7894322.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/7894322/",
+            "sec": 16.0
+          }
+        ]
+      }
+    },
+    {
+      "narration": "참고로 저희는 이 영상을 쇼츠로 올릴 때 1분 안으로 잘랐어요. 이유가 있어요. 유튜브 고객센터를 보면, 쇼츠는 이제 3분까지 올릴 수 있어요.",
+      "graphic": {
+        "type": "counter",
+        "value": "3분",
+        "label": "쇼츠 최대 길이",
+        "source": "YouTube 고객센터"
+      }
+    },
+    {
+      "narration": "그런데 노래는 대부분 90초까지만 쓸 수 있고, 곡에 따라 60초나 30초로 더 짧을 때도 있대요.",
+      "graphic": {
+        "type": "bars",
+        "title": "쇼츠에 쓸 수 있는 노래 길이",
+        "items": [
+          {
+            "label": "대부분",
+            "value": 90
+          },
+          {
+            "label": "일부 곡",
+            "value": 60
+          },
+          {
+            "label": "더 짧은 곡",
+            "value": 30
+          }
+        ],
+        "unit": "초",
+        "source": "YouTube 고객센터"
+      }
+    },
+    {
+      "narration": "특히 1분이 넘는 쇼츠에 저작권 신고가 걸려 있으면 전 세계에서 차단돼요. 캐럴이나 아이돌 노래로 찍는다면 1분 안으로 끊는 게 제일 안전해요.",
+      "graphic": {
+        "type": "versus",
+        "a": {
+          "name": "1분 이하",
+          "value": "제일 안전"
+        },
+        "b": {
+          "name": "1분 초과 + 저작권 신고",
+          "value": "전 세계 차단"
+        },
+        "source": "YouTube 고객센터"
+      }
+    },
+    {
+      "section": "마무리",
+      "narration": "오늘 내용, 세 줄로 정리할게요. 첫째, 한 사람에 한 색. 흰색은 가운데, 블랙은 바깥. 소품 하나는 다 같이 맞추기.",
+      "graphic": {
+        "type": "list",
+        "title": "첫째 · 한 사람에 한 색",
+        "items": [
+          "흰색은 가운데",
+          "블랙은 바깥",
+          "소품 하나는 같이"
+        ]
+      }
+    },
+    {
+      "narration": "둘째, 조명은 얼굴 앞에. 유리는 비스듬히, 폰은 허리에서 가슴 높이로. 셋째, 폰은 품속에 넣어 두고 테이크는 짧게, 영상은 1분 안으로.",
+      "graphic": {
+        "type": "flow",
+        "title": "둘째 · 셋째",
+        "steps": [
+          "조명은 얼굴 앞",
+          "폰은 허리~가슴 높이",
+          "폰은 품속, 테이크는 짧게",
+          "영상은 1분 안"
+        ]
+      }
+    },
+    {
+      "narration": "여러분은 흰색, 분홍, 보라, 블랙 중에 어떤 팀 하고 싶으세요? 댓글로 원픽 남겨 주세요. 친구들이랑 패딩 챌린지 찍으셨다면 댓글에 자랑도 해 주시고요!",
+      "graphic": {
+        "type": "list",
+        "title": "여러분의 원픽은?",
+        "items": [
+          "WHITE",
+          "PINK",
+          "PURPLE",
+          "BLACK"
+        ],
+        "keyword": "원픽"
+      },
+      "footage": {
+        "query": "christmas lights",
+        "rejected": [],
+        "clips": [
+          {
+            "id": "7012593",
+            "file": "clips/7012593.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/7012593/",
+            "sec": 6.8
+          }
+        ]
+      }
+    },
+    {
+      "narration": "이 영상이 도움 됐다면 좋아요랑 구독, 알림 설정 부탁드려요. 다음 영상에서는 실내에서 찍는 크리스마스 챌린지 조명 꿀팁 들고 올게요. 따뜻하게 입고 즐거운 크리스마스 보내세요!",
+      "graphic": {
+        "type": "subscribe",
+        "text": "따뜻하게, 즐거운 크리스마스!"
+      }
+    }
+  ],
+  "ref_graphics": [],
+  "song": {
+    "title": "네 가지 색의 겨울",
+    "style": "Korean bright synth-pop, cheerful mixed group vocals, sleigh bells, warm synth pads, handclaps, 116 bpm",
+    "lyrics": "[Verse]\n하얀 입김 사이로 우리 넷이 서면\n흰색 분홍 보라 그리고 까만 밤\n어깨를 들썩, 소매가 출렁\n작은 몸짓도 크게 피어나\n\n[Pre-Chorus]\n트리 불빛은 얼굴 앞에 두고\n하나 둘 셋 넷, 숨을 맞춰\n\n[Chorus]\n퐁실퐁실 춤을 춰 우리\n조금 엇박자여도 괜찮아\n네 가지 색 하나의 겨울\n같은 비니 쓰고 웃어 봐\n\n[Verse]\n차가운 바람에 폰은 품속에\n짧게 한 번 더, 다시 한 번\n눈사람 딸기우유 반짝이는 은색\n모두 다른 색이라 더 예뻐\n\n[Chorus]\n퐁실퐁실 춤을 춰 우리\n조금 엇박자여도 괜찮아\n네 가지 색 하나의 겨울\n메리 크리스마스, 함께라서\n\n[Outro]\n일곱 여덟, 가운데로 모여\n이 겨울을 꼭 안아",
+    "files": [
+      "2026-12-08 네 가지 색의 겨울.mp3"
+    ]
+  },
+  "description": "패딩 입고 춤추면 둔해 보일까요? 오히려 귀여움 폭발! 친구들과 크리스마스 4색 패딩 챌린지 찍는 법을 정리했어요.\n\n00:00 오프닝\n· 패딩 입고 춤추면 왜 더 귀여울까\n· 색깔별로 팀 나누기 (흰색·분홍·보라·블랙)\n· 4색 패딩 코디\n· 매장 앞 촬영 꿀팁: 조명·배경·인원수\n· 챌린지 시연\n\n출처: Apple 지원, YouTube 고객센터, 기상청 날씨누리, 한경매거진, W Korea, Dezeen, FashionUnited\n\n영상: Pexels\n음악: 직접 만든 곡 「네 가지 색의 겨울」",
+  "hashtags": [
+    "#패딩챌린지",
+    "#크리스마스챌린지",
+    "#패딩코디",
+    "#겨울코디",
+    "#챌린지촬영팁"
+  ],
+  "sources": [
+    {
+      "title": "If your iPhone or iPad gets too hot or too cold — Apple 지원",
+      "url": "https://support.apple.com/118431"
+    },
+    {
+      "title": "Understand three-minute YouTube Shorts — YouTube 고객센터",
+      "url": "https://support.google.com/youtube/answer/15424877?hl=en"
+    },
+    {
+      "title": "한파 (특보 기준·안전 수칙) — 기상청 날씨누리",
+      "url": "https://www.weather.go.kr/w/hazard/coldwave/safety-guide.do"
+    },
+    {
+      "title": "\"어쩐지 패딩 입어도 춥더라\" 구스다운 실제는 오리털 — 한경매거진&북",
+      "url": "https://magazine.hankyung.com/business/article/202512093462b"
+    },
+    {
+      "title": "올겨울에는 평범한 블랙 패딩 대신 이걸 입어요 — W Korea",
+      "url": "https://www.wkorea.com/?p=401898"
+    },
+    {
+      "title": "Cloud Dancer named Pantone Colour of the Year 2026 — Dezeen",
+      "url": "https://www.dezeen.com/2025/12/04/lofty-white-cloud-dancer-pantone-colour-of-the-year-2026/"
+    },
+    {
+      "title": "What is Pantone's Color of the Year 2027? Meet Aqua Splash — FashionUnited",
+      "url": "https://fashionunited.com/news/fashion/what-is-pantones-color-of-the-year-2027-meet-aqua-splash/2026120176035"
+    }
+  ],
+  "notes": [
+    "사용자 대본으로 제작. 참조 영상 분석 없음(refs·ref_graphics 비움).",
+    "고침: 한파주의보 기준 '이틀 넘게' → '이틀 이상' (기상청: 2일 이상 지속 예상 시).",
+    "고침: W 코리아 기사는 2025-10-31자라 '올겨울을' → '지난겨울부터'.",
+    "참고: 한경매거진 기사 본문은 '5개 미달·6%대'라고 쓰지만, 같은 기사의 업체별 수치로는 미달 7개(오리털 표기 2개 포함)·최저 1.9%로 읽힘. 대본은 기사 문장대로 둠.",
+    "대본의 [화면] 지시(실제 출연자 촬영 컷, 풀버전 40초, NG 모음)는 찍은 영상이 없어 Pexels 영상과 그래픽으로 대신함. '방금 보신 장면', '왼쪽처럼요'는 원문 그대로 둠.",
+    "PEXELS_API_KEY 가 없어 ego 브라우저로 받음. 제작자 이름(clips[].by)이 채워지지 않아 설명에는 'Pexels'만 적음.",
+    "내레이션 약 9.6분(목표 17분·대본 표기 15분). 지시대로 내용은 늘리지 않음.",
+    "스틸 확인 후 맞지 않는 영상 5개 교체(1·11·20·23·28번)."
+  ],
+  "estimate": 594.9,
+  "render": {
+    "duration": 594.93,
+    "size": "1920x1080",
+    "timeline": [
+      {
+        "start": 0.0,
+        "end": 11.233333333333333
+      },
+      {
+        "start": 11.233333333333333,
+        "end": 25.966666666666665
+      },
+      {
+        "start": 25.966666666666665,
+        "end": 31.9
+      },
+      {
+        "start": 31.9,
+        "end": 42.93333333333333
+      },
+      {
+        "start": 42.93333333333333,
+        "end": 52.6
+      },
+      {
+        "start": 52.6,
+        "end": 60.9
+      },
+      {
+        "start": 60.9,
+        "end": 70.4
+      },
+      {
+        "start": 70.4,
+        "end": 88.23333333333333
+      },
+      {
+        "start": 88.23333333333333,
+        "end": 99.0
+      },
+      {
+        "start": 99.0,
+        "end": 108.2
+      },
+      {
+        "start": 108.2,
+        "end": 116.66666666666667
+      },
+      {
+        "start": 116.66666666666667,
+        "end": 121.83333333333333
+      },
+      {
+        "start": 121.83333333333333,
+        "end": 133.36666666666667
+      },
+      {
+        "start": 133.36666666666667,
+        "end": 147.46666666666667
+      },
+      {
+        "start": 147.46666666666667,
+        "end": 161.3
+      },
+      {
+        "start": 161.3,
+        "end": 173.2
+      },
+      {
+        "start": 173.2,
+        "end": 185.5
+      },
+      {
+        "start": 185.5,
+        "end": 202.1
+      },
+      {
+        "start": 202.1,
+        "end": 214.5
+      },
+      {
+        "start": 214.5,
+        "end": 222.46666666666667
+      },
+      {
+        "start": 222.46666666666667,
+        "end": 238.7
+      },
+      {
+        "start": 238.7,
+        "end": 254.33333333333334
+      },
+      {
+        "start": 254.33333333333334,
+        "end": 273.3
+      },
+      {
+        "start": 273.3,
+        "end": 287.3666666666667
+      },
+      {
+        "start": 287.3666666666667,
+        "end": 301.53333333333336
+      },
+      {
+        "start": 301.53333333333336,
+        "end": 312.26666666666665
+      },
+      {
+        "start": 312.26666666666665,
+        "end": 329.03333333333336
+      },
+      {
+        "start": 329.03333333333336,
+        "end": 345.8333333333333
+      },
+      {
+        "start": 345.8333333333333,
+        "end": 359.76666666666665
+      },
+      {
+        "start": 359.76666666666665,
+        "end": 368.8333333333333
+      },
+      {
+        "start": 368.8333333333333,
+        "end": 384.9
+      },
+      {
+        "start": 384.9,
+        "end": 402.53333333333336
+      },
+      {
+        "start": 402.53333333333336,
+        "end": 416.26666666666665
+      },
+      {
+        "start": 416.26666666666665,
+        "end": 426.76666666666665
+      },
+      {
+        "start": 426.76666666666665,
+        "end": 434.5
+      },
+      {
+        "start": 434.5,
+        "end": 443.23333333333335
+      },
+      {
+        "start": 443.23333333333335,
+        "end": 461.9
+      },
+      {
+        "start": 461.9,
+        "end": 477.76666666666665
+      },
+      {
+        "start": 477.76666666666665,
+        "end": 496.9
+      },
+      {
+        "start": 496.9,
+        "end": 505.3
+      },
+      {
+        "start": 505.3,
+        "end": 517.8333333333334
+      },
+      {
+        "start": 517.8333333333334,
+        "end": 525.0
+      },
+      {
+        "start": 525.0,
+        "end": 536.2333333333333
+      },
+      {
+        "start": 536.2333333333333,
+        "end": 548.7
+      },
+      {
+        "start": 548.7,
+        "end": 562.6333333333333
+      },
+      {
+        "start": 562.6333333333333,
+        "end": 577.1333333333333
+      },
+      {
+        "start": 577.1333333333333,
+        "end": 594.9333333333333
+      }
+    ],
+    "chapters": [
+      "00:00 오프닝",
+      "00:31 패딩 입고 춤추면 왜 더 귀여울까",
+      "01:28 크리스마스 단체 챌린지, 색깔별로 팀 나누기",
+      "03:22 흰색·분홍·보라·블랙 패딩 코디 4종",
+      "05:12 매장 앞에서 찍을 때 꿀팁: 조명·배경·인원수",
+      "07:41 직접 코디하고 챌린지 시연",
+      "08:56 마무리"
+    ],
+    "took": 969
+  }
+}

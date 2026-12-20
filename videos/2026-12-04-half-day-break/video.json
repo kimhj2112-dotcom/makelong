@@ -35,6 +35,17 @@
         "text": "어디 가? 30분 더 있어야지",
         "by": "팀장 (가상 인물)",
         "keyword": "30분"
+      },
+      "footage": {
+        "query": "leaving office",
+        "clips": [
+          {
+            "id": "5527998",
+            "file": "clips/5527998.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/5527998/",
+            "sec": 20.0
+          }
+        ]
       }
     },
     {
@@ -44,6 +55,17 @@
         "kicker": "12월 10일 시행",
         "text": "반차 30분의 오해 4가지",
         "keyword": "오해 4가지"
+      },
+      "footage": {
+        "query": "wall clock",
+        "clips": [
+          {
+            "id": "4954949",
+            "file": "clips/4954949.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/4954949/",
+            "sec": 20.0
+          }
+        ]
       }
     },
     {
@@ -83,6 +105,17 @@
         "no": "오해 1",
         "text": "저절로 빨라진다?",
         "keyword": "저절로"
+      },
+      "footage": {
+        "query": "office worker",
+        "clips": [
+          {
+            "id": "8632491",
+            "file": "clips/8632491.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/8632491/",
+            "sec": 8.4
+          }
+        ]
       }
     },
     {
@@ -121,6 +154,17 @@
         "no": "오해 3",
         "text": "회사는 무조건 OK?",
         "keyword": "무조건"
+      },
+      "footage": {
+        "query": "business meeting",
+        "clips": [
+          {
+            "id": "3191887",
+            "file": "clips/3191887.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/3191887/",
+            "sec": 20.0
+          }
+        ]
       }
     },
     {
@@ -146,6 +190,17 @@
         "no": "오해 4",
         "text": "회사가 알아서 뺀다?",
         "keyword": "알아서"
+      },
+      "footage": {
+        "query": "manager office",
+        "clips": [
+          {
+            "id": "11140919",
+            "file": "clips/11140919.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/11140919/",
+            "sec": 8.8
+          }
+        ]
       }
     },
     {
@@ -170,6 +225,17 @@
         "kicker": "네 시간 내내 서 있었다면",
         "text": "오늘 처음 앉는 30분",
         "keyword": "30분"
+      },
+      "footage": {
+        "query": "tired waitress",
+        "clips": [
+          {
+            "id": "8428494",
+            "file": "clips/8428494.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/8428494/",
+            "sec": 20.0
+          }
+        ]
       }
     },
     {
@@ -180,6 +246,20 @@
         "text": "오늘은 안 쉬고 퇴근하겠습니다",
         "by": "김 대리 (가상 인물)",
         "keyword": "퇴근"
+      },
+      "footage": {
+        "query": "commuters",
+        "clips": [
+          {
+            "id": "27690374",
+            "file": "clips/27690374.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/27690374/",
+            "sec": 4.2
+          }
+        ],
+        "rejected": [
+          "32711601"
+        ]
       }
     },
     {
@@ -188,6 +268,20 @@
         "type": "title",
         "text": "30분은 내가 말할 때 움직인다",
         "keyword": "내가 말할 때"
+      },
+      "footage": {
+        "query": "subway train",
+        "clips": [
+          {
+            "id": "17371342",
+            "file": "clips/17371342.mp4",
+            "source": "https://www.pexels.com/ko-kr/video/17371342/",
+            "sec": 20.0
+          }
+        ],
+        "rejected": [
+          "17533026"
+        ]
       }
     },
     {
@@ -258,8 +352,7 @@
   "notes": [
     "제미나이 API가 503으로 막혀 제미나이 웹 화면에서 같은 요청으로 참조 영상을 분석했다.",
     "제미나이 초안의 '연차 분할 사용은 내년 5월 시행'은 법령과 달라 뺐다 (2027년 6월 10일).",
-    "점심시간이 낀 반차의 퇴근 시각 계산은 공식 자료에서 확인하지 못해 뺐다.",
-    "Pexels 수집 중 ego 브라우저에 권한 확인 창이 떠서 멈췄다. 우회하지 않고 영상을 모두 빼고 그래픽 배경으로 두었다. 창을 처리한 뒤 pexels.py 로 1·12·14번 장면에 영상을 넣을 수 있다."
+    "점심시간이 낀 반차의 퇴근 시각 계산은 공식 자료에서 확인하지 못해 뺐다."
   ],
   "estimate": 172.8,
   "render": {
@@ -335,6 +428,6 @@
       "01:46 오해 4 회사가 알아서 빼도 된다",
       "02:18 진짜 중요한 하나"
     ],
-    "took": 475
+    "took": 1322
   }
 }
