@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 VIDEOS = ROOT / "videos"
 LOCAL = Path(os.environ.get("MAKELONG_LOCAL") or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "makelong")
 JOBS = LOCAL / "jobs"
-MUSIC = Path(os.environ.get("MAKELONG_MUSIC", "G:/내 드라이브/music"))  # 노래를 모으는 구글 드라이브 폴더
+MUSIC = Path(os.environ.get("MAKELONG_MUSIC", "G:/내 드라이브/music" if os.name == "nt" else Path.home() / "GoogleDrive" / "music"))  # 노래를 모으는 구글 드라이브 폴더
 W, H, FPS = 1920, 1080, 30
 SLUG_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+$")
 
