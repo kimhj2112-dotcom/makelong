@@ -341,17 +341,34 @@ refreshChips();
 setCastMode(castMode);
 loadCast();
 
-// ── 메타AI (선택) ── 메타 약관이 자동 조작을 금지해서, 질문 복사까지만 돕고 보내기는 사람이 한다
-$("#btnMeta").addEventListener("click", () => {
-  const today = new Date().toLocaleDateString("sv"), topic = $("#topic").value.trim();
+// ── 메타AI (선택) ── 인스타그램·페이스북·쓰레드 게시물을 메타AI에게 찾게 한다
+// 리눅스는 Claude in Chrome(평소 쓰는 크롬), 윈도우는 ego 브라우저로 서버가 묻는다. 실패하면 질문 복사 + 메타AI 열기로.
+function copyMetaQuestion(topic) {
+  const today = new Date().toLocaleDateString("sv");
   const box = document.createElement("textarea"); // 휴대폰(http)에서는 clipboard API 가 없어 이 방식을 쓴다
-  box.value = `${today} 기준으로 웹검색해서, ${topic ? `'${topic}'을 5분 이상 이야기로 풀 만한 관점` : "지금 한국에서 관심이 오르는 주제"} 5개를 알려줘${topic ? "" : " (AI·과학·경제·생활·사회)"}. 각각 왜 뜨는지, 출처 링크, 5분 이상 이야기로 풀 만한 질문 한 줄.`;
+  box.value = `${today} 기준으로 웹검색해서, 인스타그램 · 페이스북 · 쓰레드에서 ${topic ? `'${topic}'에 대해 사람들이 올린 게시물` : "지금 한국에서 관심이 오르는 주제의 게시물"}을 최대 10개 찾아줘. 게시물마다 플랫폼, 작성자, 링크, 글에 적힌 사실·주장·반응 요약.`;
   box.style.cssText = "position:fixed;opacity:0";
   document.body.append(box); box.select();
   const ok = document.execCommand("copy");
   box.remove();
   if (!ok) return toast("질문을 복사하지 못했어요. 다시 눌러 주세요");
   window.open("https://www.meta.ai/", "_blank", "noopener");
+}
+$("#btnMeta").addEventListener("click", async () => {
+  const btn = $("#btnMeta"), topic = $("#topic").value.trim();
+  if (!topic) return copyMetaQuestion("");
+  btn.disabled = true; btn.textContent = "메타AI가 찾는 중… (1~5분)";
+  try {
+    const d = await post("api/meta", { topic });
+    const box = $("#meta");
+    box.value = (box.value.trim() ? box.value.trim() + "\n\n" : "") + d.text;
+    toast("메타AI가 찾은 게시물을 넣었어요");
+  } catch (e) {
+    toast(`자동 검색 실패: ${e.message} — 질문을 복사했으니 메타AI에 붙여넣어 주세요`);
+    copyMetaQuestion(topic);
+  } finally {
+    btn.disabled = false; btn.textContent = "메타AI에게 묻기";
+  }
 });
 
 // ── 생성 버전 ──

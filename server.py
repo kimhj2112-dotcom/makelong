@@ -2,6 +2,7 @@
 
   GET  /api/videos /api/video?slug= /api/jobs /api/variants /api/health
   POST /api/refs     {"topic"}                                     제미나이가 찾은 유튜브 조회수 상위 5개
+  POST /api/meta     {"topic"}   메타AI로 인스타·페이스북·쓰레드 게시물 찾기 → {"text"} (리눅스 Claude in Chrome · 윈도우 ego)
   POST /api/make     {"topic"?, "refs"?: [url], "minutes", "variant", "review"?, "meta"?: 붙여넣은 메타 AI 답}  버튼 한 번 → Paseo로 Claude 실행
                      주제·참조 영상이 비면 알아서 고르고, 준비가 끝나면 이어서 렌더까지 (review=true 면 렌더 전에 멈춤)
                      "script" 를 주면 주제 대신 그 대본으로 만든다 (topic 은 제목 · prompts/script.md)
@@ -43,6 +44,7 @@ from check import problems  # noqa: E402
 from common import JOBS, LOCAL, ROOT, SLUG_RE, VIDEOS, read_json, write_json  # noqa: E402
 from job import ACTIVE, update  # noqa: E402
 from refs import channel, find, video_id  # noqa: E402
+import meta_search  # noqa: E402
 
 HOST = os.environ.get("MAKELONG_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MAKELONG_PORT", "8773"))
@@ -391,6 +393,26 @@ def presenter_block(c):
         f"- AI 포즈 만들기: {'**예** — `--ai` (제미나이 이미지, 장당 약 0.04달러 · 사용자가 허락함)' if c['ai'] else '아니오 — 올린 사진만 쓴다 (`--ai` 를 붙이지 않는다)'}",
         "- 사용자가 '본인이거나 사용 허락을 받은 인물'이라고 확인했다.",
     ])
+
+
+# ───────────── 메타AI SNS 검색 ─────────────
+meta_lock = threading.Lock()  # 크롬 탭·ego 작업 공간은 한 번에 하나씩
+
+
+def meta_ask(b):
+    """메타AI에게 인스타그램·페이스북·쓰레드 게시물 찾기 (리눅스 = Claude in Chrome · 윈도우 = ego 브라우저). 1~5분."""
+    topic = " ".join(str(b.get("topic") or "").split())[:200]
+    if not topic:
+        return 400, {"error": "주제를 적어 주세요"}
+    if not meta_lock.acquire(blocking=False):
+        return 409, {"error": "메타AI 검색이 이미 진행 중이에요. 끝난 뒤 다시 눌러 주세요"}
+    try:
+        with ego_lock if meta_search.backend() == "ego" else threading.Lock():
+            return 200, {"text": meta_search.search(topic), "backend": meta_search.backend()}
+    except Exception as e:
+        return 502, {"error": str(e)[:300]}
+    finally:
+        meta_lock.release()
 
 
 # ───────────── AI 강사 후보 ─────────────
@@ -815,6 +837,8 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError as e:
                 return self.send_json(502, {"error": f"유튜브에 연결하지 못했어요 ({e})"})
             return self.send_json(200, c) if c else self.send_json(400, {"error": "유튜브 채널 링크를 확인해 주세요 (예: youtube.com/@채널이름)"})
+        if self.path == "/api/meta":
+            return self.send_json(*meta_ask(b))
         if self.path == "/api/cast/start":
             return self.send_json(*cast_start(b))
         if self.path == "/api/cast/change":
