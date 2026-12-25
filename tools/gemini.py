@@ -32,10 +32,17 @@ class GeminiError(RuntimeError):
     pass
 
 
+def free_key(what):
+    """글 · 분석용 무료 키 (gemini_gate.py). 무료 키를 아직 안 넣었으면 승인을 받는다."""
+    import gemini_gate as gate
+    try:
+        return gate.text_key("makelong", what)
+    except (gate.NeedApproval, gate.NoKey) as e:
+        raise GeminiError(str(e)) from None
+
+
 def ask(parts, models=MAIN, as_json=False, search=False, timeout=300, retries=1):
-    key = env_key("GEMINI_API_KEY")
-    if not key:
-        raise GeminiError("GEMINI_API_KEY 없음")
+    key = free_key("대본 · 영상 분석")
     if isinstance(parts, str):
         parts = [{"text": parts}]
     body = {"contents": [{"role": "user", "parts": parts}], "generationConfig": {"mediaResolution": "MEDIA_RESOLUTION_LOW"}}
@@ -149,9 +156,7 @@ MIME = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", "
 
 def upload_file(path):
     """내 PC 파일 → 제미나이 Files API (48시간 뒤 자동 삭제). fileData part 를 돌려준다."""
-    key = env_key("GEMINI_API_KEY")
-    if not key:
-        raise GeminiError("GEMINI_API_KEY 없음")
+    key = free_key("대본 · 영상 분석")
     path = Path(path)
     mime, size = MIME.get(path.suffix.lower(), "application/octet-stream"), path.stat().st_size
     req = urllib.request.Request(UPLOAD, data=json.dumps({"file": {"display_name": path.stem[:40]}}).encode(), headers={

@@ -5,7 +5,8 @@
   python tools/presenter.py <slug> --ai --poses think,ok        포즈만 더 만들기 (사진은 처음 넣은 것을 다시 쓴다)
 
 --ai  : 제미나이 이미지 모델이 세 사진을 보고 '같은 사람'을 초록 배경 위 강의 포즈로 다시 그린다 → 초록을 빼서 투명하게.
-        장당 약 0.04달러 (GEMINI_API_KEY). 실패한 포즈는 건너뛰고, 전부 실패하면 종료 코드 2.
+        장당 약 0.04달러 — 대시보드 「제미나이 결제 승인」에서 승인해야 만든다(없으면 종료 코드 3, gemini_gate.py).
+        실패한 포즈는 건너뛰고, 전부 실패하면 종료 코드 2.
 없으면: 올린 사진을 그대로 쓴다. rembg 가 깔려 있으면 배경을 지우고, 없으면 둥근 사진 카드로 만든다.
 포즈 이름: front · face · back (원본 사진) + 아래 POSES (AI).
 """
@@ -22,7 +23,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
-from common import SLUG_RE, VIDEOS, env_key, load_video, save_video
+import gemini_gate as gate
+from common import SLUG_RE, VIDEOS, load_video, save_video
+
+APPROVED_KEY = ""  # main 이 포즈 묶음을 한 번에 승인받아 넣는다
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
 MODELS = ["gemini-3.1-flash-image", "gemini-2.5-flash-image", "gemini-3-pro-image"]
@@ -112,10 +116,11 @@ def card(im, radius=48, border=10):
 
 
 def image_api(parts, aspect="3:4"):
-    """제미나이 이미지 모델 → (PIL 그림, 모델). 실패하면 Fail."""
-    key = env_key("GEMINI_API_KEY")
-    if not key:
-        raise Fail("GEMINI_API_KEY 없음")
+    """제미나이 이미지 모델 → (PIL 그림, 모델). 실패하면 Fail. 이미지는 유료라 승인된 결제 키로만 (gate.NeedApproval)."""
+    try:
+        key = APPROVED_KEY or gate.paid_key("makelong", "제미나이 이미지 1장", "약 0.04달러")
+    except gate.NoKey as e:
+        raise Fail(str(e)) from None
     body = {"contents": [{"role": "user", "parts": parts}],
             "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": aspect}}}
     errors = []
@@ -228,6 +233,13 @@ def main():
         bad = [p for p in want if p not in POSES]
         if bad:
             sys.exit(f"없는 포즈: {', '.join(bad)} (고를 수 있는 것: {', '.join(POSES)})")
+        global APPROVED_KEY
+        try:  # 돈이 드니 포즈 묶음을 한 번에 승인받는다
+            APPROVED_KEY = gate.paid_key("makelong", f"강사 AI 포즈 {len(want)}장 ({a.slug})", f"약 {0.04 * len(want):.2f}달러",
+                                         detail=f"{a.slug}:{','.join(want)}")
+        except (gate.NeedApproval, gate.NoKey) as e:
+            print(e)
+            sys.exit(3)
         for pose in want:
             try:
                 im, model = gemini(photos, pose)

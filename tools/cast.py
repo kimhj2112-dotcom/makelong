@@ -249,10 +249,9 @@ def animate_gemini(image, out, seconds):
     import io
     import urllib.error
     import urllib.request
-    from common import env_key
-    key = env_key("GEMINI_API_KEY")
-    if not key:
-        raise RuntimeError("GEMINI_API_KEY 없음")
+    import gemini_gate as gate
+    # 유료(초당 약 0.07달러) → 대시보드 승인을 받은 결제 키로만. 없으면 NeedApproval 로 멈춘다
+    key = gate.paid_key("makelong", f"강사 움직이는 영상 {seconds}초", f"약 {0.07 * float(seconds):.2f}달러", detail=str(image))
     im = Image.open(image).convert("RGB")
     im.thumbnail((1024, 1024))
     buf = io.BytesIO()
