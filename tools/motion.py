@@ -3,6 +3,7 @@
 장면의 graphic 하나가 build() 로 들어와 움직이는 글자·도형이 된다. 종류와 필드는 docs/VIDEO_SCHEMA.md.
 좌표는 1920×1080. 그래픽은 y 90~850, 자막은 y 930~1030.
 """
+import os
 import math
 import re
 from functools import lru_cache
@@ -44,8 +45,16 @@ def ts(x):
     return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
 
 
+# 리눅스: 윈도우 글꼴 폴더가 없으니 시스템 Noto CJK (ttc 안의 KR 번호)
+LINUX_FONTS = {"sans": ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 1),
+               "serif": ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 1)}
+
+
 @lru_cache(None)
 def _font(name, size):
+    if os.name != "nt" and not (WIN / FONTS[name][1]).is_file():
+        path, index = LINUX_FONTS[name]
+        return ImageFont.truetype(path, size, index=index)
     return ImageFont.truetype(str(WIN / FONTS[name][1]), size)
 
 
