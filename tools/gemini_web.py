@@ -1,4 +1,6 @@
-"""제미나이 화면에서 묻기 (ego 브라우저 · 로그인된 계정 · 웹검색이 되는 화면).
+"""제미나이 화면에서 묻기 (로그인된 계정 · 웹검색이 되는 화면 · 무료 사용량 안).
+
+윈도우 = ego 브라우저 · 리눅스 = Claude in Chrome(평소 쓰는 구글 크롬). MAKELONG_BROWSER 로 바꿀 수 있다.
 
   python tools/gemini_web.py --prompt-file q.txt --out a.md
 
@@ -10,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from common import ego
+from common import browser, claude_chrome, ego
 
 SCRIPT = """
 const task = await taskSpace("makelong 질문 " + Date.now());
@@ -38,18 +40,43 @@ if (text) { console.log("__OUT__" + JSON.stringify(text)); await task.finish({ k
 else { await task.handOff(); }
 """
 
+CHROME_TASK = """새 탭에서 https://gemini.google.com/app 을 열고, 입력창에 아래 [질문]을 한 글자도 바꾸지 말고 그대로 넣어 보낸다.
+제미나이가 답을 끝낼 때까지 기다린다(웹 검색 때문에 1~3분 걸릴 수 있다). 답이 더 이상 바뀌지 않으면 끝난 것이다.
+그 답 전체를 고치거나 줄이지 말고 그대로 옮겨 최종 답으로 쓴다 (링크도 그대로). 다른 말은 붙이지 않는다.
+로그인 창·무료 사용량 끝·유료 플랜 권유·결제 화면이 뜨면 누르지 말고 "GATE: <무엇이 떴는지>" 한 줄로만 답한다.
+
+[질문]
+"""
+
+
+def via_chrome(prompt):
+    answer = claude_chrome(CHROME_TASK + prompt, timeout=480)
+    if not answer or answer.startswith("GATE"):
+        print("제미나이 답을 받지 못했습니다 (크롬):", answer[:300], file=sys.stderr)
+        sys.exit(2)
+    return answer
+
+
+def via_ego(prompt):
+    log = ego(SCRIPT.replace("__PROMPT__", json.dumps(prompt, ensure_ascii=False)), timeout=330)
+    line = next((x for x in log.splitlines() if x.startswith("__OUT__")), None)
+    if not line:
+        print("제미나이 답을 받지 못했습니다:", log[-600:], file=sys.stderr)
+        sys.exit(2)
+    return json.loads(line[7:])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--prompt-file", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     prompt = Path(a.prompt_file).read_text(encoding="utf-8")
-    log = ego(SCRIPT.replace("__PROMPT__", json.dumps(prompt, ensure_ascii=False)), timeout=330)
-    line = next((x for x in log.splitlines() if x.startswith("__OUT__")), None)
-    if not line:
-        print("제미나이 답을 받지 못했습니다:", log[-600:], file=sys.stderr)
+    try:
+        text = via_chrome(prompt) if browser() == "claude-chrome" else via_ego(prompt)
+    except RuntimeError as e:
+        print("제미나이 답을 받지 못했습니다:", e, file=sys.stderr)
         sys.exit(2)
-    text = json.loads(line[7:])
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")

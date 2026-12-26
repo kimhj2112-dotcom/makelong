@@ -27,24 +27,62 @@
           <textarea id="script" rows="10" maxlength="30000" aria-label="영상 대본" placeholder="읽을 대본을 붙여넣으세요. 문장과 순서는 그대로 두고, 장면을 나눠 그래픽·영상·노래를 붙여 만들어요."></textarea>
           <div class="hint" id="scriptCount"></div>
         </div>
+
         <div class="make">
-          <input id="topic" placeholder="주제 (비우면 요즘 뜨는 주제로 자동 선정)" maxlength="200" aria-label="주제">
-          <button id="btnMake" class="btn-make">🎬 롱폼 만들기</button>
+          <input id="topic" placeholder="① 주제 (비우면 요즘 뜨는 주제로 자동 선정)" maxlength="200" aria-label="주제">
+        </div>
+
+        <section class="variant pickpanel" id="variant" aria-labelledby="pickTitle">
+          <div class="v-head"><b id="pickTitle">② 스타일 고르기 <span id="vNum"></span></b>
+            <span class="chip" id="pickState" role="status"></span></div>
+          <p class="hint">예시를 보고 고르세요. <b>길이 · 참조 영상 · 모션그래픽</b>을 고르면 아래 <b>롱폼 만들기</b>가 켜져요.</p>
+
+          <div class="pk-group" id="pkMinutesGroup">
+            <h4>⏱️ 제작 길이 <em>필수</em></h4>
+            <div class="pk-cards" id="pkMinutes" role="radiogroup" aria-label="제작 길이"></div>
+          </div>
+
+          <div class="pk-group" id="pkRefsGroup">
+            <h4>📺 참조 영상 <em>필수</em></h4>
+            <div class="pk-cards" id="pkRefs" role="radiogroup" aria-label="참조 영상"></div>
+            <details class="variant" id="refBox" hidden>
+              <summary>참조할 유튜브 영상 고르기 (3개까지)</summary>
+              <p class="hint" id="refNote">위에 주제를 적고 누르면 관련 영상을 조회수 순으로 5개 보여 드려요.</p>
+              <button type="button" class="btn" id="btnRefs">참조 영상 찾기</button>
+              <div class="refs" id="refs"></div>
+              <form class="linkrow" id="addForm">
+                <input id="addUrl" type="url" placeholder="유튜브 링크 직접 넣기" aria-label="유튜브 링크">
+                <button class="btn">추가</button>
+              </form>
+            </details>
+          </div>
+
+          <div class="pk-group">
+            <h4>🎨 모션그래픽 <em>필수</em></h4>
+            <div class="pk-cards mg-cards" id="pkMotion" role="radiogroup" aria-label="모션그래픽"></div>
+          </div>
+
+          <details class="pk-more" id="pkMore">
+            <summary>이야기 형식 · 배경음악 · 목소리 · 영상 재료 <small>(추천값 그대로 둬도 돼요)</small>
+              <button type="button" class="btn v-roll" id="btnRoll">🎲 추천 다시 뽑기</button></summary>
+            <div class="pk-group"><h4>📖 이야기 형식</h4><div class="pk-cards" id="pkAngle" role="radiogroup" aria-label="이야기 형식"></div></div>
+            <div class="pk-group"><h4>🎵 배경음악</h4><div class="pk-cards" id="pkMusic" role="radiogroup" aria-label="배경음악"></div></div>
+            <div class="pk-group"><h4>🗣️ 목소리</h4><div class="pk-cards" id="pkVoice" role="radiogroup" aria-label="목소리"></div></div>
+            <div class="pk-group"><h4>🎥 영상 재료</h4><div class="pk-cards" id="pkRoute" role="radiogroup" aria-label="영상 재료"></div></div>
+          </details>
+          <div class="opts">
+            <label><input type="checkbox" id="eleven"> 일레븐랩스 목소리 (크레딧 사용)</label>
+            <label><input type="checkbox" id="review"> 장면을 먼저 확인하고 만들기</label>
+          </div>
+        </section>
+
+        <div class="make make-go">
+          <button id="btnMake" class="btn-make" disabled aria-describedby="pickHint">🎬 롱폼 만들기</button>
+          <div class="hint" id="pickHint" role="status"></div>
         </div>
         <div class="hint" id="makeHint" style="margin-top:8px" role="status"></div>
 
         <div class="jobs" id="jobs" aria-live="polite"></div>
-
-        <div class="variant" id="variant">
-          <div class="v-head"><b>🧬 이번 생성 버전 <span id="vNum"></span></b>
-            <button type="button" class="btn v-roll" id="btnRoll">🎲 다시 뽑기</button></div>
-          <div class="v-grid" id="vGrid"></div>
-          <div class="opts">
-            <label id="minutesBox">길이 <select id="minutes"><option value="3">3분</option><option value="5" selected>5분</option><option value="8">8분</option><option value="12">12분</option><option value="15">15분</option></select></label>
-            <label><input type="checkbox" id="eleven"> 일레븐랩스 목소리 (크레딧 사용)</label>
-            <label><input type="checkbox" id="review"> 장면을 먼저 확인하고 만들기</label>
-          </div>
-        </div>
 
         <details class="variant metabox tplbox" id="tplBox">
           <summary>🎞️ 롱폼 템플릿 링크로 만들기 (선택) <span class="chip v" id="tplOn" hidden>켜짐</span></summary>
@@ -73,7 +111,7 @@
             </div>
           </fieldset>
           <input id="tplNote" maxlength="300" placeholder="특히 따라 할 점 (선택) — 예: 챕터마다 검은 화면에 큰 제목, 숫자는 화면 가운데 크게" aria-label="템플릿 메모">
-          <div class="hint" id="tplHint">고른 항목은 위 <b>생성 버전</b>보다 템플릿을 따라요 (예: 길이·장면 속도를 고르면 길이도 템플릿에 가장 가까운 분으로 바뀜).</div>
+          <div class="hint" id="tplHint">고른 항목은 위 <b>스타일</b>보다 템플릿을 따라요 (예: 길이·장면 속도를 고르면 길이도 템플릿에 가장 가까운 분으로 바뀜).</div>
         </details>
 
         <details class="variant metabox matbox" id="matBox">
@@ -139,21 +177,11 @@
 
         <details class="variant metabox" id="metaBox">
           <summary>메타AI로 SNS 반응 넣기 (선택)</summary>
-          <p class="hint">위에 주제를 적고 누르면 메타AI가 인스타그램 · 페이스북 · 쓰레드 게시물을 찾아 아래에 넣어요 (1~5분 · 리눅스는 크롬, 윈도우는 ego 브라우저). 안 되면 질문이 복사되고 메타AI가 열리니, 답을 복사해 아래에 넣으세요.</p>
+          <p class="hint">위에 주제를 적고 누르면 메타AI가 인스타그램 · 페이스북 · 쓰레드 게시물을 찾아 아래에 넣어요 (1~5분 · 리눅스는 구글 크롬, 윈도우는 ego 브라우저). 안 되면 질문이 복사되고 메타AI가 열리니, 답을 복사해 아래에 넣으세요.</p>
           <button type="button" class="btn" id="btnMeta">메타AI에게 묻기</button>
           <textarea id="meta" rows="4" maxlength="20000" aria-label="메타AI 답" placeholder="메타AI의 답을 여기에 붙여넣으세요"></textarea>
         </details>
 
-        <details class="variant" id="refBox">
-          <summary>참조할 유튜브 영상 직접 고르기 (안 고르면 자동)</summary>
-          <p class="hint" id="refNote">위에 주제를 적고 누르면 관련 영상을 조회수 순으로 5개 보여 드려요.</p>
-          <button type="button" class="btn" id="btnRefs">참조 영상 찾기</button>
-          <div class="refs" id="refs"></div>
-          <form class="linkrow" id="addForm">
-            <input id="addUrl" type="url" placeholder="유튜브 링크 직접 넣기" aria-label="유튜브 링크">
-            <button class="btn">추가</button>
-          </form>
-        </details>
       </div>
       <div class="screen" id="heroScreen"><div class="ph">아직 만든 롱폼이 없어요</div></div>
     </div>

@@ -5,7 +5,7 @@
 리눅스(기본 claude-chrome): `claude -p --chrome`이 평소 쓰는 구글 크롬(Claude 확장 설치 ·
   meta.ai 로그인)에 새 탭을 열어 meta.ai에 묻고 탭을 닫는다. 크롬이 켜져 있어야 한다.
 윈도우(기본 ego): ego 브라우저 작업 공간에서 meta.ai에 묻는다.
-META_AI_BACKEND=claude-chrome|ego 로 바꿀 수 있다. 모델은 META_AI_CLAUDE_MODEL (기본 sonnet).
+META_AI_BACKEND(없으면 MAKELONG_BROWSER)=claude-chrome|ego 로 바꿀 수 있다. 모델은 META_AI_CLAUDE_MODEL (기본 sonnet).
 
 출력은 에이전트가 자료로 읽을 마크다운 (게시물마다 플랫폼 · 작성자 · 링크 · 요약).
 종료 코드 2 = 실패 (로그인·첫 사용 화면 등) → 이유를 stderr 에 쓴다.
@@ -14,14 +14,11 @@ import argparse
 import json
 import os
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 from datetime import date
 from pathlib import Path
 
-from common import ego
+from common import browser, claude_chrome, ego
 
 META_URL = "https://www.meta.ai/"
 PLATFORMS = {"instagram": "인스타그램", "facebook": "페이스북", "threads": "쓰레드"}
@@ -29,8 +26,7 @@ PLATFORMS = {"instagram": "인스타그램", "facebook": "페이스북", "thread
 
 def backend():
     """'ego'(윈도우 기본) 또는 'claude-chrome'(리눅스 기본)."""
-    default = "ego" if os.name == "nt" else "claude-chrome"
-    return (os.environ.get("META_AI_BACKEND") or default).strip().lower()
+    return (os.environ.get("META_AI_BACKEND") or browser()).strip().lower()
 
 
 def question(topic):
@@ -70,28 +66,8 @@ CLAUDE_TASK = """Claude in Chrome 도구로만 작업해. 다른 도구는 쓰�
 
 
 def via_claude_chrome(topic, timeout=420):
-    claude = shutil.which("claude")
-    if not claude:
-        raise RuntimeError("claude 명령을 찾지 못했습니다 (Claude Code CLI 설치·로그인 필요)")
-    env = dict(os.environ)
-    # API 키가 넘어가면 claude CLI가 구독 로그인 대신 API 요금으로 돈다. 중첩 실행 표시도 지운다.
-    for k in ("ANTHROPIC_API_KEY", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
-        env.pop(k, None)
-    cmd = [claude, "-p", "--chrome", "--model", os.environ.get("META_AI_CLAUDE_MODEL", "sonnet"),
-           "--allowedTools", "mcp__claude-in-chrome__*", "--output-format", "json", "--no-session-persistence",
-           CLAUDE_TASK.format(url=META_URL, prompt=question(topic))]
-    try:
-        r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout,
-                           cwd=tempfile.gettempdir(), env=env, stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired:
-        raise RuntimeError("Claude in Chrome이 시간 안에 메타AI 답을 가져오지 못했습니다")
-    try:
-        data = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        raise RuntimeError(f"claude 실행 실패: {(r.stderr or r.stdout).strip()[:200]}")
-    answer = (data.get("result") or "").strip()
-    if data.get("is_error"):
-        raise RuntimeError(f"Claude in Chrome 오류: {answer[:200]}")
+    answer = claude_chrome(CLAUDE_TASK.format(url=META_URL, prompt=question(topic)), timeout,
+                           model=os.environ.get("META_AI_CLAUDE_MODEL"))
     if answer.startswith("GATE"):
         raise RuntimeError(f"크롬의 meta.ai에서 로그인·첫 사용 설정이 필요합니다 ({answer[5:].strip()[:120]})")
     return answer

@@ -15,50 +15,50 @@ from common import JOBS, VIDEOS, read_json  # noqa: E402
 
 # 이야기 형식 — 같은 주제라도 말하는 틀을 바꾼다
 ANGLES = {
-    "docu": {"label": "원인 추적 다큐", "guide": "한 장면(사람·사건)으로 시작해 '왜 이렇게 됐나'를 단서처럼 하나씩 추적하고 마지막에 원인을 드러내기"},
-    "story": {"label": "한 사람의 이야기", "guide": "실제 사례 한 사람을 따라가며 위기 → 선택 → 변화로 풀고, 주제의 큰 그림을 그 사람 눈높이에서 보여 주기"},
-    "top": {"label": "카운트다운 TOP 5", "guide": "5위 → 1위로 갈수록 의외성이 커지게, 순위마다 근거 숫자 하나와 장면 하나"},
-    "myth": {"label": "오해 vs 사실", "guide": "다들 믿는 오해 3~4개를 하나씩 뒤집고, 마지막에 진짜로 중요한 것 하나를 남기기"},
-    "future": {"label": "10년 뒤로 가는 여행", "guide": "지금 → 3년 뒤 → 10년 뒤를 시간 여행처럼 보여 주되 확인된 사실과 전망을 분명히 구분하기"},
+    "docu": {"label": "원인 추적 다큐", "example": "새벽 4시, 텅 빈 편의점. 이 가게는 왜 사람이 없어도 돌아갈까요?", "guide": "한 장면(사람·사건)으로 시작해 '왜 이렇게 됐나'를 단서처럼 하나씩 추적하고 마지막에 원인을 드러내기"},
+    "story": {"label": "한 사람의 이야기", "example": "서른둘 민지 씨는 회사에서 잘린 날, 노트북 하나로 다시 시작했습니다.", "guide": "실제 사례 한 사람을 따라가며 위기 → 선택 → 변화로 풀고, 주제의 큰 그림을 그 사람 눈높이에서 보여 주기"},
+    "top": {"label": "카운트다운 TOP 5", "example": "5위부터 갑니다. 1위는 아마 처음 들어 보실 거예요.", "guide": "5위 → 1위로 갈수록 의외성이 커지게, 순위마다 근거 숫자 하나와 장면 하나"},
+    "myth": {"label": "오해 vs 사실", "example": "'AI가 일자리를 뺏는다' — 절반은 틀렸습니다.", "guide": "다들 믿는 오해 3~4개를 하나씩 뒤집고, 마지막에 진짜로 중요한 것 하나를 남기기"},
+    "future": {"label": "10년 뒤로 가는 여행", "example": "2036년 아침 7시, 당신의 알람은 누가 맞춰 줄까요?", "guide": "지금 → 3년 뒤 → 10년 뒤를 시간 여행처럼 보여 주되 확인된 사실과 전망을 분명히 구분하기"},
 }
 
 # 모션그래픽 형식 — motion.py 의 STYLES 와 짝을 이룬다
 MOTIONS = {
-    "neon": {"label": "네온 팝", "desc": "보라·분홍 빛 · 톡 튀어 오르는 글자 · 사선 와이프"},
-    "glitch": {"label": "글리치 사이버", "desc": "검정 배경 · RGB 어긋남 · 날카로운 컷"},
-    "kinetic": {"label": "키네틱 타이포", "desc": "강한 색 면 · 쾅 내려찍는 글자 · 색 블록 전환"},
-    "cinema": {"label": "시네마 다큐", "desc": "레터박스 · 명조 글자 · 따뜻한 톤 · 천천히 디졸브"},
-    "blueprint": {"label": "블루프린트", "desc": "남색 바탕 · 옆에서 밀려오는 글자 · 패널 슬라이드"},
+    "neon": {"label": "네온 팝", "example": "유튜브 IT 리뷰 · 트렌드 소개", "desc": "보라·분홍 빛 · 톡 튀어 오르는 글자 · 사선 와이프"},
+    "glitch": {"label": "글리치 사이버", "example": "해킹 · 보안 · 게임 · 미스터리", "desc": "검정 배경 · RGB 어긋남 · 날카로운 컷"},
+    "kinetic": {"label": "키네틱 타이포", "example": "숫자 랭킹 · 강한 주장 · 동기부여", "desc": "강한 색 면 · 쾅 내려찍는 글자 · 색 블록 전환"},
+    "cinema": {"label": "시네마 다큐", "example": "역사 · 인물 이야기 · 감성 다큐", "desc": "레터박스 · 명조 글자 · 따뜻한 톤 · 천천히 디졸브"},
+    "blueprint": {"label": "블루프린트", "example": "원리 설명 · 과학 · 경제 구조", "desc": "남색 바탕 · 옆에서 밀려오는 글자 · 패널 슬라이드"},
 }
 
 # 배경음악 — render.py 가 직접 합성 (저작권 없음). AI 음악 파일이 있으면 그걸 쓴다
 MUSICS = {
-    "lofi": {"label": "로파이 테크 100bpm", "desc": "Am-F-C-G 패드 · 아르페지오 · 부드러운 킥"},
-    "synthwave": {"label": "신스웨이브 116bpm", "desc": "Dm-Bb-F-C 톱니 베이스 · 8비트 아르페지오 · 스네어"},
-    "ambient": {"label": "앰비언트 72bpm", "desc": "Cmaj7-Am7-Fmaj7-G 긴 패드 · 드럼 없음 · 잔잔"},
-    "house": {"label": "업비트 하우스 124bpm", "desc": "C-G-Am-F 4비트 킥 · 오프비트 하이햇 · 클랩"},
-    "trap": {"label": "트랩 140bpm", "desc": "Fm-Db-Ab-Eb 808 서브 · 하이햇 롤 · 하프타임"},
+    "lofi": {"label": "로파이 테크 100bpm", "example": "차분한 설명 · 공부 영상", "desc": "Am-F-C-G 패드 · 아르페지오 · 부드러운 킥"},
+    "synthwave": {"label": "신스웨이브 116bpm", "example": "테크 · 미래 · 레트로", "desc": "Dm-Bb-F-C 톱니 베이스 · 8비트 아르페지오 · 스네어"},
+    "ambient": {"label": "앰비언트 72bpm", "example": "다큐 · 감성 · 진지한 주제", "desc": "Cmaj7-Am7-Fmaj7-G 긴 패드 · 드럼 없음 · 잔잔"},
+    "house": {"label": "업비트 하우스 124bpm", "example": "밝은 정보 · 랭킹 · 꿀팁", "desc": "C-G-Am-F 4비트 킥 · 오프비트 하이햇 · 클랩"},
+    "trap": {"label": "트랩 140bpm", "example": "강한 텐션 · 반전 · 스포츠", "desc": "Fm-Db-Ab-Eb 808 서브 · 하이햇 롤 · 하프타임"},
 }
 
 # 목소리 — 일레븐랩스 우선 (ELEVENLABS_API_KEY 또는 ego 브라우저 로그인), 안 되면 edge-tts 로 대신
 VOICES = {
-    "bright_f": {"label": "밝은 20대 여성", "eleven": {"hint": "young bright female, energetic", "names": ["Yeonhee", "Jessica", "Laura"]},
+    "bright_f": {"label": "밝은 20대 여성", "example": "안녕하세요! 오늘은 정말 재밌는 이야기 들고 왔어요.", "eleven": {"hint": "young bright female, energetic", "names": ["Yeonhee", "Jessica", "Laura"]},
                  "edge": {"name": "ko-KR-SunHiNeural", "pitch": "+3Hz"}, "speed": 1.08},
-    "calm_m": {"label": "차분한 남성 내레이터", "eleven": {"hint": "calm deep male narrator", "names": ["Brian", "Daniel", "George"]},
+    "calm_m": {"label": "차분한 남성 내레이터", "example": "이 이야기는 아주 작은 질문 하나에서 시작됩니다.", "eleven": {"hint": "calm deep male narrator", "names": ["Brian", "Daniel", "George"]},
                "edge": {"name": "ko-KR-InJoonNeural", "pitch": "-2Hz"}, "speed": 1.0},
-    "news_m": {"label": "또렷한 뉴스 앵커(남)", "eleven": {"hint": "clear confident male news anchor", "names": ["Eric", "Chris", "Liam"]},
+    "news_m": {"label": "또렷한 뉴스 앵커(남)", "example": "지난달 기준, 국내 이용자는 천만 명을 넘었습니다.", "eleven": {"hint": "clear confident male news anchor", "names": ["Eric", "Chris", "Liam"]},
                "edge": {"name": "ko-KR-HyunsuMultilingualNeural", "pitch": "+0Hz"}, "speed": 1.05},
-    "warm_f": {"label": "따뜻한 여성 진행자", "eleven": {"hint": "warm friendly female host", "names": ["Sarah", "Matilda", "Alice"]},
+    "warm_f": {"label": "따뜻한 여성 진행자", "example": "오늘도 와 주셔서 고마워요. 천천히 같이 알아볼게요.", "eleven": {"hint": "warm friendly female host", "names": ["Sarah", "Matilda", "Alice"]},
                "edge": {"name": "ko-KR-SunHiNeural", "pitch": "-3Hz"}, "speed": 1.0},
-    "hype_m": {"label": "텐션 높은 유튜버(남)", "eleven": {"hint": "energetic hyped young male youtuber", "names": ["Will", "Charlie", "Callum"]},
+    "hype_m": {"label": "텐션 높은 유튜버(남)", "example": "와, 이거 진짜 미쳤습니다. 끝까지 보세요!", "eleven": {"hint": "energetic hyped young male youtuber", "names": ["Will", "Charlie", "Callum"]},
                "edge": {"name": "ko-KR-InJoonNeural", "pitch": "+4Hz"}, "speed": 1.12},
 }
 
 # 영상 재료 비율
 ROUTES = {
-    "pexels": {"label": "Pexels 실사 위주", "plan": "거의 모든 장면에 Pexels 영상을 깔고 그래픽은 그 위에 얹는다"},
-    "balance": {"label": "실사 + 그래픽 반반", "plan": "이야기 장면은 Pexels 영상, 숫자·비교·흐름 장면은 움직이는 그라데이션 배경의 전면 그래픽"},
-    "graphic": {"label": "모션그래픽 위주", "plan": "그래픽 장면이 60% 이상. 오프닝·전환·엔딩에만 Pexels 영상"},
+    "pexels": {"label": "Pexels 실사 위주", "graphic": 20, "example": "여행 · 생활 · 사람 이야기", "plan": "거의 모든 장면에 Pexels 영상을 깔고 그래픽은 그 위에 얹는다"},
+    "balance": {"label": "실사 + 그래픽 반반", "graphic": 50, "example": "대부분의 정보 영상", "plan": "이야기 장면은 Pexels 영상, 숫자·비교·흐름 장면은 움직이는 그라데이션 배경의 전면 그래픽"},
+    "graphic": {"label": "모션그래픽 위주", "graphic": 75, "example": "숫자 · 비교 · 원리 설명", "plan": "그래픽 장면이 60% 이상. 오프닝·전환·엔딩에만 Pexels 영상"},
 }
 
 # 스타일마다 어울리는 강조색 쌍
@@ -118,8 +118,12 @@ def prompt_block(v):
 
 
 def catalog():
-    return {k: {kk: {"label": vv["label"], **({"desc": vv["desc"]} if "desc" in vv else {})} for kk, vv in t.items()}
-            for k, t in KINDS.items()}
+    """사이트의 스타일 고르기 카드 — 이름 · 설명 · 예시."""
+    keep = ("label", "desc", "guide", "plan", "example", "graphic")
+    out = {k: {kk: {x: vv[x] for x in keep if x in vv} for kk, vv in t.items()} for k, t in KINDS.items()}
+    for kk, vv in out["motion"].items():
+        vv["palette"] = PALETTES[kk][0]
+    return out
 
 
 if __name__ == "__main__":

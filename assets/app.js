@@ -14,17 +14,19 @@ function setMode(m) {
   document.querySelectorAll(".modes [data-mode]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
   const s = m === "script";
   $("#scriptBox").hidden = !s;
-  ["#refBox", "#metaBox", "#minutesBox"].forEach((id) => { $(id).hidden = s; });
+  ["#pkRefsGroup", "#metaBox"].forEach((id) => { $(id).hidden = s; });
   $("#topic").placeholder = s ? "영상 제목 (비우면 대본을 보고 정해요)" : "주제 (비우면 요즘 뜨는 주제로 자동 선정)";
   $("#topic").setAttribute("aria-label", s ? "영상 제목" : "주제");
   $("#tplHint").innerHTML = s ? "내 대본 모드에서는 대본의 문장·순서·길이는 그대로 두고, 고른 항목은 <b>장면 나누기·챕터·화면·음악·목소리</b>에만 적용해요."
-    : "고른 항목은 위 <b>생성 버전</b>보다 템플릿을 따라요 (예: 길이·장면 속도를 고르면 길이도 템플릿에 가장 가까운 분으로 바뀜).";
+    : "고른 항목은 위 <b>스타일</b>보다 템플릿을 따라요 (예: 길이·장면 속도를 고르면 길이도 템플릿에 가장 가까운 분으로 바뀜).";
   if (s) $("#script").focus();
+  renderPicks();
 }
 document.querySelector(".modes").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (b) setMode(b.dataset.mode); });
 function countScript() {
   const n = scriptText().length, sec = Math.round(n / 370 * 60);
   $("#scriptCount").textContent = n ? `${n.toLocaleString()}자 · 약 ${clock(sec)} 분량${n < 100 ? " · 100자 이상 넣어 주세요" : ""}` : "";
+  if (mode === "script" && catalog) renderPicks();
 }
 $("#script").value = localStorage.getItem("scriptDraft") || ""; // 창을 닫아도 붙여넣은 대본이 남게
 $("#script").addEventListener("input", () => { localStorage.setItem("scriptDraft", $("#script").value); countScript(); });
@@ -34,6 +36,8 @@ async function make(force = false) {
   const btn = $("#btnMake");
   const script = mode === "script" ? scriptText() : null;
   if (script !== null && script.length < 100) { $("#script").focus(); return toast("대본을 100자 이상 넣어 주세요"); }
+  const need = missing();
+  if (need.length) { $("#variant").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }); return toast(`먼저 ${need.join(" · ")}을(를) 골라 주세요`); }
   const template = tplValue();
   if (template === false) { $("#tplBox").open = true; $("#tplUrl").focus(); return toast("템플릿 링크가 올바르지 않아요 (https:// 주소)"); }
   if (uploading) return toast("파일을 올리는 중이에요. 다 올라가면 다시 눌러 주세요");
@@ -44,8 +48,9 @@ async function make(force = false) {
   btn.disabled = true;
   try {
     const meta = script === null ? $("#meta").value.trim() : "";
-    const j = await post("api/make", { meta, ...(script !== null && { script }), topic: $("#topic").value.trim(), refs: picked(), minutes: +$("#minutes").value, eleven: $("#eleven").checked,
-      review: $("#review").checked, force, template, materials, presenter, variant: next ? Object.fromEntries(KINDS.map(([k]) => [k, next[k]])) : {} });
+    const j = await post("api/make", { meta, ...(script !== null && { script }), topic: $("#topic").value.trim(), refs: choice.refs === "pick" ? picked() : [], refs_mode: script !== null ? "none" : choice.refs,
+      minutes: choice.minutes || 5, eleven: $("#eleven").checked,
+      review: $("#review").checked, force, template, materials, presenter, variant: next ? Object.fromEntries(KINDS.map(([k]) => [k, pinned[k] || next[k]])) : {} });
     if (script !== null && j.mode !== "script") toast("서버가 예전 버전이라 대본이 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요");
     else if (script !== null) { toast(`v${j.variant.version} 시작 · 내 대본 · ${j.variant_labels.motion}`); $("#script").value = ""; localStorage.removeItem("scriptDraft"); countScript(); }
     else toast(`v${j.variant.version} 시작${j.template ? ` · 템플릿(${j.template.kind_label})` : ""} · ${j.variant_labels.angle} · ${j.variant_labels.motion}`);
@@ -55,14 +60,15 @@ async function make(force = false) {
     if (meta && !j.meta) toast("서버가 예전 버전이라 메타AI 답은 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요"); else $("#meta").value = "";
     $("#refs").innerHTML = ""; $("#refBox").open = false;
     for (const k in pinned) delete pinned[k];
+    Object.assign(choice, { minutes: null, refs: null }); // 다음 영상은 다시 고른다
     loadVariant();
   } catch (e) {
     if (e.status === 409 && confirm("이미 만들고 있는 영상이 있어요. 하나 더 시작할까요?")) return make(true);
     toast(e.status === 404 ? "서버가 예전 버전이에요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요" : e.message);
-  } finally { btn.disabled = false; loadJobs(); }
+  } finally { refreshReady(); loadJobs(); }
 }
 $("#btnMake").addEventListener("click", (e) => { ripple(e); make(); });
-$("#topic").addEventListener("keydown", (e) => { if (e.key === "Enter") make(); });
+$("#topic").addEventListener("keydown", (e) => { if (e.key === "Enter" && !missing().length) make(); });
 
 // ── 롱폼 템플릿 링크 (선택) ── 링크의 형식(구성·속도·자막·색감…)을 참고해 만든다 (makeshort 와 같은 방식)
 const TPL_KINDS = [
@@ -371,16 +377,103 @@ $("#btnMeta").addEventListener("click", async () => {
   }
 });
 
-// ── 생성 버전 ──
+// ── 스타일 고르기 ── 예시를 보고 고른 뒤에 만들기 버튼이 켜진다 (길이 · 참조 영상 · 모션그래픽은 필수)
+const choice = { minutes: null, refs: null }; // 모션그래픽 · 나머지는 pinned 에 (고르지 않은 것은 next 의 추천값)
+let catalog = null;
+const LENGTHS = [
+  [3, "핵심만 빠르게", "뉴스 한 꼭지 · 오늘의 이슈 요약"],
+  [5, "한 주제 깔끔 정리", "‘전기차 배터리, 왜 불이 날까?’"],
+  [8, "챕터 3개 · 원인→사례→전망", "‘구독 경제의 함정’ 3챕터"],
+  [12, "깊이 있는 다큐", "한 산업의 흥망 · 인물 이야기"],
+  [15, "강의 · 완전 정복", "‘엑셀 함수 15가지’ 같은 실습 강의"],
+];
+const REFS = [
+  ["auto", "🤖 자동으로 찾기", "주제로 조회수 높은 롱폼 1~2개를 골라 <b>구성</b>만 배워요", "예: ‘집값’ → 조회수 상위 경제 롱폼"],
+  ["pick", "👆 직접 고르기", "후보를 찾아 보거나 링크를 넣어 3개까지 골라요", "좋아하는 채널의 영상 구성을 따르고 싶을 때"],
+  ["none", "✏️ 참조 없이", "다른 영상을 보지 않고 웹 자료로 새로 구성해요", "남과 다른 구성을 원할 때 · 더 빨라요"],
+];
+const MG_SAMPLE = ["AI가 바꾼", "일자리 3가지"];
+const radio = (k, id, on, html, extra = "") => `<button type="button" class="pk ${on ? "on" : ""} ${extra}" role="radio" aria-checked="${on}" data-k="${k}" data-v="${esc(String(id))}">${html}</button>`;
+const rec = (k, id) => !pinned[k] && next && next[k] === id ? `<span class="rec-tag">추천</span>` : "";
+
+function renderPicks() {
+  if (!catalog || !next) return;
+  // 길이 — 내 대본이면 대본이 정한다
+  if (mode === "script") {
+    const n = scriptText().length;
+    $("#pkMinutes").innerHTML = radio("minutes", "auto", true, `<b>📜 대본 길이 그대로</b><small>${n ? `${n.toLocaleString()}자 · 약 ${clock(Math.round(n / 370 * 60))}` : "대본을 넣으면 길이를 알려 드려요"}</small><i>문장을 늘리거나 줄이지 않아요</i>`, "wide");
+  } else {
+    $("#pkMinutes").innerHTML = LENGTHS.map(([m, what, ex]) => radio("minutes", m, choice.minutes === m,
+      `<b>${m}분</b><small>약 ${(m * 370).toLocaleString()}자 · 장면 ${m * 5}개쯤</small><span>${what}</span><i>예: ${ex}</i>`)).join("");
+  }
+  $("#pkRefs").innerHTML = REFS.map(([id, t, d, ex]) => radio("refs", id, choice.refs === id, `<b>${t}</b><span>${d}</span><i>${ex}</i>`)).join("");
+  $("#refBox").hidden = choice.refs !== "pick";
+  const mv = pinned.motion;
+  $("#pkMotion").innerHTML = Object.entries(catalog.motion).map(([id, o]) => radio("motion", id, mv === id,
+    `<div class="mg mg-${id}" style="--a:${o.palette[0]};--b:${o.palette[1]}" aria-hidden="true"><span>${MG_SAMPLE[0]}</span><strong>${MG_SAMPLE[1]}</strong><em></em></div>
+     <b>${esc(o.label)}${rec("motion", id)}</b><span>${esc(o.desc)}</span><i>어울림: ${esc(o.example || "")}</i>`, "mg-card")).join("");
+  const cur = (k) => pinned[k] || next[k];
+  $("#pkAngle").innerHTML = Object.entries(catalog.angle).map(([id, o]) => radio("angle", id, cur("angle") === id,
+    `<b>${esc(o.label)}${rec("angle", id)}</b><i>“${esc(o.example || "")}”</i><span>${esc(o.guide)}</span>`)).join("");
+  $("#pkMusic").innerHTML = Object.entries(catalog.music).map(([id, o]) => radio("music", id, cur("music") === id,
+    `<b>${esc(o.label)}${rec("music", id)}</b><span>${esc(o.desc)}</span><i>어울림: ${esc(o.example || "")}</i>`)).join("");
+  $("#pkVoice").innerHTML = Object.entries(catalog.voice).map(([id, o]) => radio("voice", id, cur("voice") === id,
+    `<b>${esc(o.label)}${rec("voice", id)}</b><i>“${esc(o.example || "")}”</i>`)).join("");
+  $("#pkRoute").innerHTML = Object.entries(catalog.route).map(([id, o]) => radio("route", id, cur("route") === id,
+    `<b>${esc(o.label)}${rec("route", id)}</b><div class="ratio" aria-label="그래픽 ${o.graphic}% · 실사 ${100 - o.graphic}%"><s style="width:${o.graphic}%"></s></div>
+     <small>그래픽 ${o.graphic}% · 실사 ${100 - o.graphic}%</small><i>어울림: ${esc(o.example || "")}</i>`)).join("");
+  refreshReady();
+}
+
+function missing() {
+  const need = [];
+  if (mode !== "script" && !choice.minutes) need.push("제작 길이");
+  if (mode !== "script" && !choice.refs) need.push("참조 영상");
+  else if (mode !== "script" && choice.refs === "pick" && !picked().length) need.push("참조할 영상(하나 이상)");
+  if (!pinned.motion) need.push("모션그래픽");
+  return need;
+}
+function refreshReady() {
+  const need = missing(), btn = $("#btnMake");
+  btn.disabled = need.length > 0;
+  $("#pickHint").textContent = need.length ? `${need.join(" · ")}을(를) 고르면 만들 수 있어요` : "준비됐어요. 눌러서 시작하세요";
+  const total = mode === "script" ? 1 : 3;
+  $("#pickState").textContent = `필수 ${total - need.filter((x) => !x.startsWith("참조할")).length}/${total}`;
+  $("#pickState").className = `chip ${need.length ? "" : "ok"}`;
+}
+
 async function loadVariant() {
   const d = await api(`api/variants?${new URLSearchParams(pinned)}`);
-  next = d.next;
+  next = d.next; catalog = d.catalog;
   $("#vNum").textContent = `v${next.version}`;
-  $("#vGrid").innerHTML = KINDS.map(([k, label], i) => `<label class="v-item ${pinned[k] ? "pinned" : ""}" style="--i:${i}"><small>${label}${pinned[k] ? " · 고정" : ""}</small>
-    <select data-k="${k}">${Object.entries(d.catalog[k]).map(([id, o]) => `<option value="${id}" ${id === next[k] ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>`).join("");
+  renderPicks();
 }
-$("#vGrid").addEventListener("change", (e) => { pinned[e.target.dataset.k] = e.target.value; loadVariant(); });
-$("#btnRoll").addEventListener("click", loadVariant);
+$("#variant").addEventListener("click", (e) => {
+  const b = e.target.closest(".pk[data-k]");
+  if (!b) return;
+  const { k, v } = b.dataset;
+  if (k === "minutes") { if (v !== "auto") choice.minutes = +v; }
+  else if (k === "refs") {
+    choice.refs = v;
+    if (v === "pick") { $("#refBox").hidden = false; $("#refBox").open = true; }
+  } else pinned[k] = v;
+  renderPicks();
+  $(`#variant .pk[data-k="${k}"][data-v="${CSS.escape(v)}"]`)?.focus(); // 다시 그려도 포커스 유지
+  if (k === "refs" && v === "pick") $("#refBox").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "nearest" });
+});
+// 라디오 그룹 화살표 키
+$("#variant").addEventListener("keydown", (e) => {
+  const b = e.target.closest(".pk[data-k]");
+  if (!b || !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+  const all = [...b.parentElement.querySelectorAll(".pk")], i = all.indexOf(b), d = /Right|Down/.test(e.key) ? 1 : -1;
+  e.preventDefault();
+  all[(i + d + all.length) % all.length].focus();
+});
+$("#btnRoll").addEventListener("click", (e) => {
+  e.preventDefault(); e.stopPropagation(); // summary 를 접지 않게
+  for (const k of ["angle", "music", "voice", "route"]) delete pinned[k];
+  loadVariant();
+});
 
 // ── 참조 영상 (선택) ──
 const refCard = (r, checked) => `<label class="ref">
@@ -396,16 +489,18 @@ $("#btnRefs").addEventListener("click", async () => {
     const r = await post("api/refs", { topic });
     $("#refs").innerHTML = r.refs.map((x, i) => refCard(x, i === 0)).join("");
     $("#refNote").textContent = `조회수 순 · 3개까지 고를 수 있어요${r.note ? ` · ${r.note}` : ""}`;
+    refreshReady();
   } catch (err) { toast(err.message); }
   finally { btn.disabled = false; btn.textContent = "참조 영상 찾기"; }
 });
-$("#refs").addEventListener("change", (e) => { if (picked().length > 3) { e.target.checked = false; toast("참조 영상은 3개까지 고를 수 있어요"); } });
+$("#refs").addEventListener("change", (e) => { if (picked().length > 3) { e.target.checked = false; toast("참조 영상은 3개까지 고를 수 있어요"); } refreshReady(); });
 $("#addForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const url = $("#addUrl").value.trim(), id = url.match(/(?:v=|youtu\.be\/|live\/|shorts\/)([\w-]{11})/)?.[1];
   if (!id) return toast("유튜브 영상 주소를 넣어 주세요");
   $("#refs").insertAdjacentHTML("beforeend", refCard({ url: `https://www.youtube.com/watch?v=${id}`, title: url, thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` }, picked().length < 3));
   $("#addUrl").value = "";
+  refreshReady();
 });
 
 // ── 진행 상황 ── 준비와 렌더를 하나의 막대로 보여 준다

@@ -2,7 +2,9 @@
 
 `start.bat` 더블클릭 → http://localhost:8773
 
-**🎬 롱폼 만들기**를 한 번 누르면 끝까지 이어진다 (3분 영상에 30분쯤).
+① 주제(또는 대본)를 적고 → ② **스타일 고르기**에서 예시 카드를 보고 **제작 길이 · 참조 영상(자동 / 직접 고르기 / 참조 없이) · 모션그래픽**을 고르면 → ③ **🎬 롱폼 만들기**가 켜진다. 누르면 끝까지 이어진다 (3분 영상에 30분쯤). 이야기 형식 · 배경음악 · 목소리 · 영상 재료도 예시 카드로 바꿀 수 있고, 안 고르면 추천값으로 만든다. 내 대본 모드에서는 길이는 대본이 정하고 참조 영상은 쓰지 않는다.
+
+**브라우저**: 윈도우는 ego 브라우저, **리눅스는 평소 쓰는 구글 크롬(Claude in Chrome)** 으로 Pexels 영상 고르기(키가 없을 때) · 제미나이 화면 묻기(`gemini_web.py`) · 템플릿/웹 링크 보기(`tools/browse.py`) · 메타AI 검색을 한다. 서버가 `claude -p --chrome` 을 불러 새 탭에서 일하고 닫는다 — 크롬이 켜져 있고 Claude 확장이 로그인돼 있어야 한다. `MAKELONG_BROWSER=ego|claude-chrome` 으로 바꿀 수 있다 (모델 `MAKELONG_CHROME_MODEL`, 기본 sonnet). AI 강사 후보(메타AI · ChatGPT · 에이닷올 그림 받기)와 Suno 는 아직 ego 전용이다.
 
 **내 대본으로 만들기** 탭에 대본을 붙여넣으면 주제 선정·참조 영상·초안 단계를 건너뛰고, 그 대본의 문장과 순서대로 장면·그래픽·영상·노래를 붙인다 (`prompts/script.md`). 길이는 대본 글자 수가 정한다.
 
@@ -32,6 +34,7 @@ server.py               사이트와 API
 prompts/prepare.md      준비 에이전트 지시서 ← 흐름을 바꾸려면 여기
 docs/                   대본 규칙 · video.json 형식
 tools/refs.py gemini.py gemini_web.py pexels.py materials.py    자료
+tools/browse.py         리눅스: 크롬(Claude in Chrome)에 웹 작업 맡기기 (에이전트용)
 tools/presenter.py      인물 사진 → 강사 포즈
 tools/meta_search.py    메타AI로 인스타·페이스북·쓰레드 게시물 찾기 (리눅스 Claude in Chrome · 윈도우 ego)
 tools/cast.py           AI 강사 후보 (메타AI · ChatGPT · 에이닷올 · 제미나이) · 움직이는 강사 (animate: 제미나이 Omni · 메타AI)

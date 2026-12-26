@@ -3,7 +3,7 @@
   GET  /api/videos /api/video?slug= /api/jobs /api/variants /api/health
   POST /api/refs     {"topic"}                                     제미나이가 찾은 유튜브 조회수 상위 5개
   POST /api/meta     {"topic"}   메타AI로 인스타·페이스북·쓰레드 게시물 찾기 → {"text"} (리눅스 Claude in Chrome · 윈도우 ego)
-  POST /api/make     {"topic"?, "refs"?: [url], "minutes", "variant", "review"?, "meta"?: 붙여넣은 메타 AI 답}  버튼 한 번 → Paseo로 Claude 실행
+  POST /api/make     {"topic"?, "refs"?: [url], "refs_mode"?: auto|pick|none, "minutes", "variant", "review"?, "meta"?: 붙여넣은 메타 AI 답}  버튼 한 번 → Paseo로 Claude 실행
                      주제·참조 영상이 비면 알아서 고르고, 준비가 끝나면 이어서 렌더까지 (review=true 면 렌더 전에 멈춤)
                      "script" 를 주면 주제 대신 그 대본으로 만든다 (topic 은 제목 · prompts/script.md)
                      "template": {"url", "aspects": [structure|pace|captions|look|footage|audio|tone], "strength": close|light, "note"}
@@ -41,7 +41,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 sys.path.insert(0, str(Path(__file__).parent / "tools"))
 import variant as variants  # noqa: E402
 from check import problems  # noqa: E402
-from common import JOBS, LOCAL, ROOT, SLUG_RE, VIDEOS, read_json, write_json  # noqa: E402
+from common import JOBS, LOCAL, ROOT, SLUG_RE, VIDEOS, browser, read_json, write_json  # noqa: E402
 from job import ACTIVE, update  # noqa: E402
 from refs import channel, find, video_id  # noqa: E402
 import meta_search  # noqa: E402
@@ -59,6 +59,13 @@ FILE_KINDS = {
     "video": {".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"},
     "audio": {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"},
     "doc": {".pdf", ".txt", ".md", ".docx", ".pptx", ".xlsx", ".csv", ".json", ".hwpx", ".hwp", ".srt"},
+}
+# 에이전트가 브라우저를 쓸 때 — 윈도우 = ego 브라우저 · 리눅스 = 사용자의 구글 크롬 (MAKELONG_BROWSER 로 바꿀 수 있다)
+BROWSER_GUIDE = {
+    "ego": "ego 브라우저(`ego-browser` 스킬)",
+    "claude-chrome": ("사용자의 구글 크롬(Claude in Chrome) — ego 브라우저는 쓰지 않는다. 네게 `mcp__claude-in-chrome__*` 도구가 있으면 새 탭을 만들어 직접 하고"
+                      " (끝나면 그 탭만 닫는다), 없으면 할 일을 파일에 적어 `python tools/browse.py --task-file <할 일.txt> --out <답.md>` 로 맡긴다"
+                      " (제한 시간 15분 · 스크린샷 대신 화면을 글로 받는다 · 종료 코드 2면 막힌 것)"),
 }
 MAX_FILE = 2 << 30  # 한 파일 2GB
 ROLES = {"auto": "자동 판단", "use": "영상에 직접 사용", "style": "스타일·템플릿 참고", "content": "내용 자료"}
@@ -594,6 +601,11 @@ def prepare(b):
         return 400, {"error": "대본을 100자 이상 넣어 주세요"}
     ids = list(dict.fromkeys(video_id(u) for u in b.get("refs") or [] if isinstance(u, str) and video_id(u)))[:3]
     minutes = b.get("minutes") if b.get("minutes") in MINUTES else 5
+    refs_mode = b.get("refs_mode") if b.get("refs_mode") in ("auto", "pick", "none") else ("pick" if ids else "auto")
+    if refs_mode == "none":
+        ids = []
+    elif refs_mode == "pick" and not ids and not script:
+        return 400, {"error": "참조할 유튜브 영상을 하나 이상 골라 주세요 (또는 '자동으로 찾기')"}
     if script:  # 길이는 대본이 정한다 (한국어 내레이션 1분에 약 370자)
         ids, minutes = [], max(1, round(len(script) / 370))
     urls = [f"https://www.youtube.com/watch?v={i}" for i in ids]
@@ -614,7 +626,7 @@ def prepare(b):
         v["voice_engine"] = "eleven" if b.get("eleven") is True else "edge"
         if cast and cast.get("virtual") and v.get("voice") not in ("bright_f", "warm_f"):  # AI 강사는 20대 여성 목소리
             v["voice"] = CAST_VOICE[cast["virtual"]["persona"]]
-        job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), mode="script" if script else "topic", topic=topic, minutes=minutes, refs=urls, variant=v, variant_labels=variants.describe(v),
+        job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), mode="script" if script else "topic", topic=topic, minutes=minutes, refs=urls, refs_mode=refs_mode, variant=v, variant_labels=variants.describe(v),
                       **({"template": tpl} if tpl else {}),
                       **({"materials": {"files": len(mats["files"]), "links": len(mats["links"]), "brief": bool(mats["brief"])}} if mats else {}),
                       **({"presenter": {"name": cast["name"], "style": cast["style"], "photos": sorted(cast["photos"]), **({"virtual": cast["virtual"]} if cast.get("virtual") else {})}} if cast else {}))
@@ -636,7 +648,8 @@ def prepare(b):
         src.write_text(script, encoding="utf-8")
         text = text[:text.index("## 0.")] + (ROOT / "prompts" / "script.md").read_text(encoding="utf-8") + text[text.index("## 5."):]
     for k, x in {"JOB_ID": job["id"], "DATE": datetime.now().strftime("%Y-%m-%d"), "MINUTES": str(minutes), "CHARS": str(minutes * 370),
-                 "URLS": "\n".join(f"  - {u}" for u in urls) or ("  - (없음 · 사용자 대본)" if script else "  - (자동 선정)"),
+                 "URLS": "\n".join(f"  - {u}" for u in urls) or ("  - (없음 · 사용자 대본)" if script else "  - (사용 안 함)" if refs_mode == "none" else "  - (자동 선정)"),
+                 "BROWSER": BROWSER_GUIDE[browser()], "BROWSER_SHORT": "ego 브라우저" if browser() == "ego" else "구글 크롬(Claude in Chrome)",
                  "GUIDE": variants.ANGLES[v["angle"]]["guide"], "VARIANT": variants.prompt_block(v), "TOPIC": topic or ("(대본에서 정함)" if script else "(자동 선정)"),
                  "TEMPLATE": template_block(tpl, bool(script)), "MATERIALS": materials_block(mats), "PRESENTER": presenter_block(cast), "TMP": (LOCAL / "tmp" / job["id"]).as_posix()}.items():
         text = text.replace("{{" + k + "}}", x)

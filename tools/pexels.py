@@ -5,7 +5,10 @@
   python tools/pexels.py <slug> --scene 4 --query "night train"
   python tools/pexels.py --check                키가 되는지 확인
 
-환경변수 PEXELS_API_KEY 가 있으면 공식 API, 없으면 ego 브라우저로 사이트의 다운로드 버튼을 눌러 받는다.
+환경변수 PEXELS_API_KEY 가 있으면 공식 API, 없으면 사용자의 브라우저로 고른다:
+  윈도우 = ego 브라우저가 사이트의 다운로드 버튼을 눌러 받는다.
+  리눅스 = Claude in Chrome(평소 쓰는 구글 크롬)이 검색 결과를 보고 장면에 맞는 영상을 골라 주면 여기서 내려받는다.
+  MAKELONG_BROWSER=ego|claude-chrome 으로 바꿀 수 있다.
 브라우저에 권한 창·사람 확인이 뜨면 우회하지 않고 종료 코드 2. 사용자가 처리한 뒤 --space <번호> 로 이어서.
 """
 import argparse
@@ -16,7 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from common import ego, env_key, ffmpeg, load_video, media, probe_duration, save_video
+from common import browser, claude_chrome, ego, env_key, json_in, ffmpeg, load_video, media, probe_duration, save_video
 
 API = "https://api.pexels.com/videos/search?"
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -93,7 +96,7 @@ def shrink(raw, dst):
 
 
 def from_browser(video, todo, seen, folder, space):
-    """ego 브라우저(로그인된 Pexels)로 받기. 다섯 장면씩."""
+    """ego 브라우저(윈도우 · 로그인된 Pexels)로 받기. 다섯 장면씩."""
     got = 0
     jobs = [{"scene": n - 1, "count": want, "dir": folder.as_posix(),
              "url": f"https://www.pexels.com/ko-kr/search/videos/{urllib.parse.quote(q)}/?orientation=landscape"} for n, q, want in todo]
@@ -130,15 +133,76 @@ def from_browser(video, todo, seen, folder, space):
     return got
 
 
+CHROME_TASK = """Pexels(무료 영상 사이트)에서 영상 장면마다 어울리는 가로 영상을 골라 줘.
+장면마다 아래 주소(검색 결과)를 새 탭에서 열고, 썸네일과 제목을 보고 [장면 설명]·[검색어]에 가장 맞는 영상을 [개수]만큼 고른다.
+- 사람 얼굴이 크게 나오거나 글자·로고가 박힌 영상, 세로 영상, 4초보다 짧은 영상은 피한다.
+- [제외 id] 에 있는 영상은 고르지 않는다. 영상 id 는 주소 /video/<이름>-<숫자>/ 의 숫자다.
+- 고른 영상마다 페이지 안의 mp4 주소(video 태그의 src·source, 또는 /download/video/<id>/ 링크)를 자바스크립트로 읽어 함께 적는다. 없으면 빈 배열.
+- 다운로드 버튼을 누르거나 파일을 저장하지 않는다. 고르기만 한다.
+- 사람 확인(Cloudflare·로봇 확인)·로그인 창이 떠서 볼 수 없으면 우회하지 말고 "GATE: <무엇이 떴는지>" 한 줄로만 답한다.
+최종 답은 다른 말 없이 JSON 배열만: [{"scene": 장면 번호, "picks": [{"id": "숫자", "title": "", "mp4": ["https://..."]}]}]
+
+[장면]
+__JOBS__"""
+
+
+def from_chrome(video, todo, seen, folder):
+    """Claude in Chrome(리눅스 · 사용자의 크롬)이 고르고, 받기는 여기서. 다섯 장면씩."""
+    got = 0
+    for k in range(0, len(todo), 5):
+        part = todo[k:k + 5]
+        jobs = [{"scene": n, "검색어": q, "장면 설명": (video["scenes"][n - 1].get("narration") or "")[:120], "개수": want,
+                 "주소": f"https://www.pexels.com/ko-kr/search/videos/{urllib.parse.quote(q)}/?orientation=landscape"} for n, q, want in part]
+        task = CHROME_TASK.replace("__JOBS__", json.dumps(jobs, ensure_ascii=False, indent=1)) + f"\n\n[제외 id]\n{json.dumps(sorted(seen))}"
+        answer = claude_chrome(task, timeout=900)
+        if answer.startswith("GATE"):
+            raise PexelsError(f"크롬의 Pexels 에 사람 확인·로그인 창이 떴습니다. 처리한 뒤 다시 실행해 주세요 ({answer[5:].strip()[:100]})")
+        for row in json_in(answer) or []:
+            n = int(row.get("scene") or 0)
+            want = next((w for m, _, w in part if m == n), 0)
+            if not want:
+                continue
+            clips = video["scenes"][n - 1]["footage"]["clips"]
+            for pick in row.get("picks") or []:
+                vid = str(pick.get("id") or "")
+                if len(clips) >= want or not vid.isdigit() or vid in seen:
+                    continue
+                seen.add(vid)
+                links = [f"https://www.pexels.com/download/video/{vid}/",
+                         *sorted((u for u in pick.get("mp4") or [] if isinstance(u, str) and u.startswith("https://")),
+                                 key=lambda u: ("1920" not in u and "hd" not in u, "uhd" in u))]
+                try:
+                    clip = fetch({"id": vid, "url": f"https://www.pexels.com/ko-kr/video/{vid}/",
+                                  "video_files": [{"link": u, "width": 1920, "file_type": "video/mp4"} for u in links]}, folder)
+                except (OSError, RuntimeError) as e:
+                    clip = None
+                    print(f" - {n}번 장면: {vid} 를 내려받지 못했습니다 ({str(e)[:120]})", file=sys.stderr)
+                if clip:
+                    clips.append(clip)
+                    got += 1
+        save_video(video)
+        print(f"받은 영상 {got}개", flush=True)
+    return got
+
+
 def fetch(video, folder):
     """내려받아 줄인다."""
     f = best_file(video)
     if not f:
         return None
     raw, dst = folder / f"raw_{video['id']}.mp4", folder / f"{video['id']}.mp4"
+    links = [f["link"], *(x["link"] for x in video["video_files"] if x["link"] != f["link"])]
     try:
-        with urllib.request.urlopen(urllib.request.Request(f["link"], headers=UA), timeout=120) as r, open(raw, "wb") as out:
-            shutil.copyfileobj(r, out)
+        for i, link in enumerate(links):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(link, headers=UA), timeout=120) as r, open(raw, "wb") as out:
+                    if "video" not in r.headers.get("Content-Type", "video"):
+                        raise OSError(f"영상이 아닌 답 ({r.headers.get('Content-Type')})")
+                    shutil.copyfileobj(r, out)
+                break
+            except (OSError, urllib.error.URLError):
+                if i == len(links) - 1:
+                    raise
         shrink(raw, dst)
     finally:
         raw.unlink(missing_ok=True)
@@ -198,7 +262,10 @@ def main():
         save_video(video)
         print(f"{n}번 장면: {f['query']} · {len(f['clips'])}개", flush=True)
     if todo:
-        got = from_browser(video, todo, seen, root / "clips", a.space)
+        if browser() == "claude-chrome":
+            got = from_chrome(video, todo, seen, root / "clips")
+        else:
+            got = from_browser(video, todo, seen, root / "clips", a.space)
         missing = sum(not scenes[n - 1]["footage"]["clips"] for n, _, _ in todo)
         if not got:
             sys.exit(2)
