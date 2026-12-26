@@ -431,6 +431,7 @@ function missing() {
   if (mode !== "script" && !choice.refs) need.push("참조 영상");
   else if (mode !== "script" && choice.refs === "pick" && !picked().length) need.push("참조할 영상(하나 이상)");
   if (!pinned.motion) need.push("모션그래픽");
+  if (mode === "script" && scriptText().length < 100) need.push("대본(100자 이상)");
   return need;
 }
 function refreshReady() {
@@ -438,7 +439,7 @@ function refreshReady() {
   btn.disabled = need.length > 0;
   $("#pickHint").textContent = need.length ? `${need.join(" · ")}을(를) 고르면 만들 수 있어요` : "준비됐어요. 눌러서 시작하세요";
   const total = mode === "script" ? 1 : 3;
-  $("#pickState").textContent = `필수 ${total - need.filter((x) => !x.startsWith("참조할")).length}/${total}`;
+  $("#pickState").textContent = `필수 ${total - need.filter((x) => !x.startsWith("참조할") && !x.startsWith("대본")).length}/${total}`;
   $("#pickState").className = `chip ${need.length ? "" : "ok"}`;
 }
 
