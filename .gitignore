@@ -10,3 +10,8 @@ venv/
 node_modules/
 .env
 logs/*.pid
+
+# PC에만 두는 것 — 작업 기록 · 내려받은 소재 · 임시 파일
+jobs/
+media/
+tmp/
