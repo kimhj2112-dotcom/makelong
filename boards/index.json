@@ -3,19 +3,19 @@
     {
       "slug": "2026-12-28-snow-seoul-mv",
       "title": "Snow Seoul MV",
-      "stage": "motion",
+      "stage": "flow",
       "scenes": 24,
       "seconds": 180.0,
-      "updated": "2026-12-28T22:49:59",
-      "thumb": "boards/2026-12-28-snow-seoul-mv/blockout/scene1.png",
+      "updated": "2026-12-29T06:52:37",
+      "thumb": "boards/2026-12-28-snow-seoul-mv/image/scene1.png",
       "aspect": "16:9",
-      "mode": "mv",
+      "mode": "film",
       "shotlist": "2026-12-28-snow-seoul-mv",
-      "animatic": "boards/2026-12-28-snow-seoul-mv/animatic.mp4",
+      "animatic": "boards/2026-12-28-snow-seoul-mv/animatic_draft.mp4",
       "final": null,
       "done": {
-        "image": 0,
-        "video": 0
+        "image": 9,
+        "video": 5
       }
     }
   ]
