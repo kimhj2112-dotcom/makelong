@@ -11,7 +11,8 @@ from common import JOBS, SLUG_RE, VIDEOS, read_json, write_json
 
 STEPS = ["queued", "topic", "analyzing", "scripting", "reviewing", "polishing", "graphics", "footage", "ready"]
 RENDER_STEPS = ["voice", "rendering", "done"]
-ACTIVE = {*STEPS[:-1], "voice", "rendering"}
+BOARD_STEPS = ["visuals"]  # 장면 보드 · 구글 Flow 영상 제작 (board.html)
+ACTIVE = {*STEPS[:-1], "voice", "rendering", *BOARD_STEPS}
 
 TOAST = r"""
 [void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]
@@ -46,7 +47,7 @@ def update(job_id, note=None, **kw):
     if job.get("status") != before:
         name = job.get("topic") or job.get("slug") or ""
         msg = {"ready": None if job.get("auto") else ("영상 준비가 끝났어요", f"{name} · 사이트에서 '영상 생성'을 눌러 주세요"),
-               "done": ("영상이 완성됐어요", name), "failed": ("작업이 멈췄어요", f"{name} · {note or ''}")}.get(job.get("status"))
+               "done": None if str(job.get("kind", "")).startswith(("board", "shotlist")) and job.get("kind") != "board-flow" else ("영상이 완성됐어요", name), "failed": ("작업이 멈췄어요", f"{name} · {note or ''}")}.get(job.get("status"))
         if msg:
             notify(*msg)
     return job
@@ -55,7 +56,7 @@ def update(job_id, note=None, **kw):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("job_id")
-    ap.add_argument("--status", choices=STEPS + RENDER_STEPS + ["failed"])
+    ap.add_argument("--status", choices=STEPS + RENDER_STEPS + BOARD_STEPS + ["failed"])
     ap.add_argument("--topic")
     ap.add_argument("--slug")
     ap.add_argument("--note")

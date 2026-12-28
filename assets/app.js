@@ -522,7 +522,7 @@ async function loadJobs() {
   clearTimeout(loadJobs.t);
   let wait = 15000;
   try {
-    const { jobs } = await api("api/jobs");
+    const jobs = (await api("api/jobs")).jobs.filter((j) => !/^(board|shotlist)/.test(j.kind || "")); // 장면 보드 작업은 board.html 에서
     const latest = new Map(); // 같은 영상은 가장 최근 작업만
     for (const j of jobs) { const k = j.slug || j.id; if (!latest.has(k)) latest.set(k, j); }
     const show = [...latest.values()].filter((j) => j.status !== "done" && (isActive(j) || j.status === "ready" || Date.now() - new Date(j.updated || j.created) < 864e5));

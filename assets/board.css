@@ -1,0 +1,166 @@
+/* 장면 보드 */
+.board { padding: 28px 0 60px; }
+.b-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.b-title { font-size: clamp(28px, 4vw, 40px); margin: 0 0 4px; }
+.b-pick, .form label, .credit label { display: grid; gap: 4px; font-size: 14px; }
+.b-pick small, .form small, .credit small { color: var(--sub); font-size: 12px; }
+.board select, .board input, .board textarea { background: var(--bg2); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 9px 11px; font: inherit; min-width: 0; }
+.board textarea { resize: vertical; width: 100%; line-height: 1.5; }
+.board :is(select, input, textarea):focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+
+.tabs { display: flex; gap: 6px; margin: 22px 0 18px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: 0; color: var(--sub); padding: 10px 14px; border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 600; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--accent); }
+.tabs button:hover { color: var(--ink); }
+
+.form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.form .full { grid-column: 1 / -1; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; align-items: center; }
+
+.stbl { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; background: var(--card); border-radius: 14px; overflow: hidden; }
+.stbl th, .stbl td { border-bottom: 1px solid var(--line); padding: 10px; text-align: left; vertical-align: top; }
+.stbl th { color: var(--sub); font-weight: 600; font-size: 12px; background: var(--bg2); }
+.stbl td:first-child { width: 1%; font-weight: 800; color: var(--yellow); }
+.stbl td.t { white-space: nowrap; }
+.stbl.edit td.t input { width: 76px; display: block; margin-bottom: 6px; }
+.stbl.edit td:nth-child(3) { width: 40%; }
+.stbl.edit td:first-child { width: 130px; min-width: 110px; }
+.stbl .src { font-weight: 400; color: var(--sub); font-size: 12px; max-width: 140px; margin-top: 4px; white-space: normal; }
+
+.credit { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 14px 0; }
+.c-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 6px; }
+.c-row input[type=number] { width: 120px; }
+.credit .ok { display: flex; gap: 8px; align-items: center; flex: 1 1 260px; }
+
+.scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.sc { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.sc .pic { position: relative; aspect-ratio: var(--ar, 9 / 16); background: var(--bg2); }
+.sc .pic :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sc .pic .ghost { opacity: .35; filter: grayscale(1); }
+.sc .tag { position: absolute; left: 8px; top: 8px; font-size: 11px; background: rgba(0,0,0,.7); padding: 2px 8px; border-radius: 8px; }
+.sc .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--sub); font-size: 13px; }
+.sc figcaption { padding: 10px; font-size: 13px; }
+.sc figcaption small { color: var(--sub); }
+.sc .btn.mini { margin: 8px 0 0; }
+
+.fin { width: min(360px, 100%); border-radius: 16px; background: #000; }
+.b-jobs { margin-top: 30px; }
+@media (max-width: 720px) {
+  .form { grid-template-columns: 1fr; }
+  .stbl.edit, .stbl.edit tbody, .stbl.edit tr, .stbl.edit td { display: block; width: 100% !important; }
+  .stbl.edit thead { display: none; }
+  .stbl.edit td.t input { display: inline-block; }
+}
+
+/* ⓪ 샷리스트 — 대본 전 인물 · 배경 · 소품 */
+.tabs button small { font-weight: 400; font-size: 11px; color: var(--sub); }
+.s-add { display: flex; gap: 12px; flex-wrap: wrap; margin: 18px 0 8px; }
+.icon-btn { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left;
+  background: var(--card); border: 1px solid var(--line); color: var(--ink); border-radius: 16px; padding: 12px 16px; min-width: 170px; cursor: pointer;
+  position: relative; overflow: hidden; transition: transform .15s, border-color .15s; font: inherit; }
+.icon-btn .ic { grid-row: 1 / 3; font-size: 30px; line-height: 1; }
+.icon-btn b { font-size: 15px; }
+.icon-btn small { color: var(--sub); font-size: 12px; }
+.icon-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+.icon-btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.icon-btn.alt { border-style: dashed; }
+.icon-btn.sm { min-width: 0; padding: 8px 12px; border-radius: 12px; }
+.icon-btn.sm .ic { font-size: 22px; }
+.s-link { margin: 0 0 14px; }
+@media (prefers-reduced-motion: reduce) { .icon-btn { transition: none; } .icon-btn:hover { transform: none; } }
+
+.s-group h3 { margin: 22px 0 10px; font-size: 17px; }
+.s-group h3 small { color: var(--sub); font-weight: 400; }
+.si { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+.si header { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.si header .ic { font-size: 22px; }
+.si header .sid { color: var(--sub); font-family: ui-monospace, monospace; }
+.si header input { flex: 1; font-weight: 700; }
+.si > textarea { margin-bottom: 10px; }
+.ss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.ss { margin: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.ss .pic { position: relative; aspect-ratio: 3 / 4; background: var(--bg); }
+.ss .pic.place { aspect-ratio: 16 / 10; }
+.ss .pic.prop { aspect-ratio: 1 / 1; }
+.ss .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ss .empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; color: var(--sub); font-size: 28px; }
+.ss .empty small { font-size: 12px; }
+.ss figcaption { padding: 8px; display: grid; gap: 6px; }
+.ss .lbl { font-weight: 700; padding: 6px 8px; }
+.ss textarea { font-size: 12px; }
+.ss-act { display: flex; gap: 6px; flex-wrap: wrap; }
+.ss-act .btn.mini { margin: 0; }
+.ss-plus { border: 1px dashed var(--line); background: none; color: var(--sub); border-radius: 12px; min-height: 120px; font: inherit; cursor: pointer; }
+.ss-plus:hover { color: var(--ink); border-color: var(--accent); }
+
+/* ③ 덩어리 모션 · 🎬 최종 영상 아이콘 */
+.steps { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
+.steps span { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--sub); background: var(--bg2); }
+.steps span.done { color: var(--ink); border-color: var(--accent); }
+.steps span.now { color: #111; background: var(--yellow); border-color: var(--yellow); font-weight: 700; }
+#motion video { width: 100%; max-height: 62vh; background: #000; border-radius: 14px; display: block; margin: 6px 0 4px; }
+.final-go { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 22px 0 10px; padding: 18px; border-radius: 16px;
+  background: var(--card); border: 1px solid var(--accent); }
+.icon-btn.big { padding: 16px 22px; }
+.icon-btn.big .ic { font-size: 44px; }
+.icon-btn.big b { font-size: 19px; }
+.icon-btn.big[disabled] { opacity: .45; cursor: not-allowed; transform: none; }
+.f-opts { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; flex: 1 1 320px; }
+.f-opts label { display: grid; gap: 4px; font-size: 14px; }
+.f-opts small { color: var(--sub); font-size: 12px; }
+.f-opts input[type=number] { width: 110px; }
+.f-opts .ok { display: flex; gap: 8px; align-items: center; }
+.manual { margin-top: 12px; }
+.manual summary { cursor: pointer; color: var(--sub); }
+
+/* makelong — ✍️ 대본 · ④ 구글 Flow 영상 제작 · 💬 Flow 뮤직 채팅 */
+.script-go { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 6px 0 12px; padding: 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--accent); }
+.f-opts .grow { flex: 1 1 220px; }
+.f-opts .grow input { width: 100%; }
+.s-ok { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 4px 0 8px; }
+.s-ok small, .consent small { color: var(--sub); }
+.sub-h { margin: 26px 0 10px; font-size: 17px; }
+.sub-h small { color: var(--sub); font-weight: 400; font-size: 12px; }
+.board .modes { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); margin-bottom: 14px; }
+.board .modes button { border: 0; background: none; color: var(--sub); padding: 9px 16px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+.board .modes button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.flow-set { margin-bottom: 8px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
+.chips .chip { border: 1px dashed var(--line); background: var(--bg2); color: var(--sub); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.chips .chip:hover { color: var(--ink); border-color: var(--accent); }
+.photos { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0; }
+.ph { margin: 0; width: 150px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.ph .pic { position: relative; aspect-ratio: 3 / 4; background: var(--bg2); }
+.ph .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ph .empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; font-size: 30px; color: var(--sub); }
+.ph .empty small { font-size: 12px; }
+.ph figcaption { padding: 8px; display: grid; gap: 6px; font-size: 13px; }
+.ph .att { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--sub); }
+.photos.sm .ph { width: 116px; }
+.consent { display: flex; gap: 8px; align-items: center; font-size: 13px; flex: 1 1 220px; }
+.frames { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.frames li { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.frames li small { color: var(--sub); }
+.frames li input { grid-column: 1 / -1; }
+.chat { margin-top: 26px; padding: 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.chat .sub-h { margin-top: 0; }
+.chat .log { max-height: 460px; overflow-y: auto; display: grid; gap: 10px; padding: 10px; background: var(--bg2); border-radius: 12px; margin: 10px 0; }
+.msg { display: grid; gap: 3px; max-width: 82%; }
+.msg.user { justify-self: end; justify-items: end; }
+.msg .bubble { padding: 10px 13px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+.msg.user .bubble { background: color-mix(in srgb, var(--accent) 18%, var(--card)); border-color: transparent; }
+.msg > small { color: var(--sub); font-size: 11px; }
+.msg .files { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.msg .files figure { margin: 0; width: 150px; }
+.msg .files :is(img, video) { width: 150px; max-height: 220px; object-fit: cover; border-radius: 10px; display: block; background: #000; }
+.msg .files video { width: 240px; }
+.msg .to { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.msg .to .btn.mini { padding: 3px 7px; font-size: 11px; }
+.msg .wait { display: block; color: var(--yellow); margin-top: 6px; }
+.composer { display: flex; gap: 10px; align-items: stretch; }
+.composer textarea { flex: 1; }
+.c-side { display: grid; gap: 8px; align-content: start; min-width: 190px; }
+@media (max-width: 720px) { .composer { flex-direction: column; } .msg { max-width: 100%; } }
+.btn.mini { padding: 3px 10px; font-size: 12px; margin-left: 6px; }
+.btn.mini.up { cursor: pointer; }
+.board [hidden] { display: none !important; }

@@ -25,6 +25,24 @@
 
 원할 때만: 주제 직접 적기, 참조 영상 직접 고르기, 생성 버전 고정, 「장면을 먼저 확인하고 만들기」.
 
+## 🎬 장면 보드 · 구글 Flow 영상 제작 (board.html)
+위 메뉴 **🎬 장면 보드 · 구글 Flow**. higsmake 장면 보드와 같은 코드 흐름을 영상 제작 바로 전까지 그대로 쓰고, 마지막만 구글 Flow 로 만든다.
+
+⓪ **줄거리 · 📸 샷리스트** — 줄거리를 적고 👤 인물(얼굴 · 정면 · 뒷면) · 🏞 배경 · 🧸 소품을 넣는다. ✨ Claude로 채우기(크레딧 안 씀), **🍌 Nano Banana 3로 그림**(구글 Flow · 빈 샷만 · 핀터레스트 참고 영상을 넣으면 자세 · 구도 · 빛만 참고).
+① **✍️ Claude가 대본 쓰기** — 줄거리 + 샷리스트 → 장면 글 → 장면표 (길이 · 비율 · 일반 영상/뮤직비디오). 직접 써도 된다.
+② 화면 고치기 (화면 · 소리 · 카메라 · **동작(뮤비)** · 장면별 **핀터레스트** 링크) → ③ **덩어리 모션** (이 PC · 무료).
+④ **🎬 영상 제작** — 브라우저(윈도우 ego · 리눅스 크롬 Claude in Chrome)가 구글 Flow(labs.google/flow)에서 **Nano Banana 3 장면 이미지 → Veo 3.1(무료 몫 먼저) → 몫이 떨어지면 Omni 1.2 Flash** 로 장면 영상을 만들고 `final.mp4` 로 이어 붙인다 (`prompts/board_flow.md`).
+   **🎵 뮤직비디오** — Video → **Omni 1.2 Ingredients** · 얼굴 사진 + 전신 사진 · 720p · 프레임(장면)마다 동작(댄스) → 프레임 저장 → **Animate** (`prompts/board_flow_mv.md`).
+   **💬 Flow 뮤직 채팅** — 얼굴 · 일상 · 전신 사진을 넣고(또는 채팅으로 만들어 답 그림을 「→ 얼굴」로 칸에 넣고) 원하는 프롬프트를 보내면 Flow 가 이미지(Nano Banana 3) · 영상(Omni Ingredients)을 만들어 답으로 단다. 참고 프롬프트 칩(모든 샷 같은 시간대 · 같은 옷 유지 …)을 누르면 칸에 들어간다 (`prompts/board_flow_chat.md`).
+- Flow 크레딧은 사용자 구글 계정 몫이다 — 「구글 Flow 크레딧 사용을 허락합니다」를 한 번 체크해야 시작하고, 에이전트는 충전 · 구독 · 요금제 변경을 하지 않는다. 메뉴 이름이 바뀌면 화면을 읽고 가장 가까운 것을 고른다.
+- 저장: `boards/<slug>/board.json` · `shotlists/<slug>/shotlist.json` 만 git 에 올라가고, 그림 · 영상 · 사진(`image/ video/ blockout/ flow/ ref/`)은 PC 에만.
+```
+python tools/board.py show <slug>              # 장면표 + 영상 제작 설정
+python tools/board.py mode <slug> mv           # 뮤직비디오로
+python tools/board.py latest <slug> --stage video --scene 2   # 내려받기 폴더 최신 파일 → 장면
+python tools/board.py join <slug>              # final.mp4
+```
+
 ## 필요한 것
 Python 3.12 (`pip install pillow numpy edge-tts imageio-ffmpeg`), Paseo CLI, ego 브라우저(제미나이 로그인), 환경변수 `GEMINI_API_KEY`, (선택) `PEXELS_API_KEY` — 없으면 ego 브라우저로 Pexels 영상을 받는다 ([무료 발급](https://www.pexels.com/api/) 후 `setx PEXELS_API_KEY "키"`). 일레븐랩스 목소리는 `ELEVENLABS_API_KEY` (선택).
 
@@ -39,6 +57,7 @@ tools/presenter.py      인물 사진 → 강사 포즈
 tools/meta_search.py    메타AI로 인스타·페이스북·쓰레드 게시물 찾기 (리눅스 Claude in Chrome · 윈도우 ego)
 tools/cast.py           AI 강사 후보 (메타AI · ChatGPT · 에이닷올 · 제미나이) · 움직이는 강사 (animate: 제미나이 Omni · 메타AI)
 tools/narrate.py motion.py music.py render.py   영상
+tools/board.py shotlist.py   장면 보드 · 샷리스트 (board.html · 구글 Flow 영상 제작)
 .claude/skills/         yt-script · humanizer (skillallabout 목록에서 설치, MIT)
 videos/<slug>/          대본 · 조사 기록 · 완성 영상
 ```

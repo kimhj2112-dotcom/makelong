@@ -22,6 +22,19 @@
   POST /api/channel  {"url"}                                       유튜브 채널 링크 → 채널 id · 이름 (업로드 화면 열기용)
   POST /api/render   {"slug"}                                      준비된 영상을 이 PC에서 렌더
 
+장면 보드 (board.html · higsmake 와 같은 흐름 → 마지막 영상 제작은 구글 Flow · tools/board.py · tools/shotlist.py)
+  GET  /api/boards · /api/board?slug= · /api/board/options · /api/shotlists · /api/shotlist?slug= · /api/shotlist/options
+  POST /api/shotlist/new|add|save   샷리스트 (대본 전 인물 · 배경 · 소품)      POST /api/shotlist/fill {"slug"}  Claude 가 줄거리에서 채움
+  POST /api/shotlist/images {"slug", "pins"?}   구글 Flow · Nano Banana 3 로 샷 참고 그림
+  POST /api/board/script {"shotlist", "seconds", "aspect", "mode", "note"}   Claude 가 줄거리 + 샷리스트로 대본(장면 글) → 장면표
+  POST /api/board/new|save|refine|blockout|animatic|join   장면표 · 덩어리 모션 (higsmake 와 같음)
+  POST /api/board/flow {"slug", "model"}      🎬 영상 제작 — Nano Banana 3 → Veo 3.1 → (몫이 떨어지면) Omni 1.2 Flash → final.mp4
+  POST /api/board/mv   {"slug"}               🎵 뮤직비디오 — Omni 1.2 Ingredients · 얼굴/전신 사진 · 720p · 프레임별 동작 → Animate
+  POST /api/board/chat {"slug", "text", "kind": image|video, "photos": [face|body|daily]}   Flow 뮤직 채팅 한 마디 → 에이전트가 만들어 답을 단다
+  POST /api/board/photo_from {"slug", "file", "kind"}   채팅 답 그림을 얼굴 · 전신 · 일상 사진 칸에 넣기
+  PUT  /api/board/file?slug=&stage=image|video&scene=N&name= · ?slug=&stage=photo&kind=face|body|daily&name= · /api/shotlist/file?slug=&item=&shot=&name=
+       (본문 = 파일, X-Makelong-Upload: 1)
+
 환경변수: MAKELONG_HOST(127.0.0.1) · MAKELONG_PORT(8773) · MAKELONG_PROVIDER(claude) · MAKELONG_MODE(auto | default)
 """
 import json
@@ -45,13 +58,15 @@ from common import JOBS, LOCAL, ROOT, SLUG_RE, VIDEOS, browser, read_json, write
 from job import ACTIVE, update  # noqa: E402
 from refs import channel, find, video_id  # noqa: E402
 import meta_search  # noqa: E402
+import board as boardtool  # noqa: E402
+import shotlist as shottool  # noqa: E402
 
 HOST = os.environ.get("MAKELONG_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MAKELONG_PORT", "8773"))
 PROVIDER = os.environ.get("MAKELONG_PROVIDER", "claude")
 MODE = os.environ.get("MAKELONG_MODE", "auto")  # 결제가 아니면 묻지 않고 진행 (사용자 지시 2026-12-01). default = 매번 허가
 MINUTES = (3, 5, 8, 12, 15)
-PUBLIC = re.compile(r"^/(?:|index\.html|video\.html|favicon\.ico|assets/[\w.-]+|docs/[\w.-]+|videos/[\w-]+/(?:final\.mp4|thumb\.jpg|captions\.srt|stills/s\d+\.jpg|presenter/[\w-]+\.png))$")
+PUBLIC = re.compile(r"^/(?:|index\.html|video\.html|board\.html|favicon\.ico|assets/[\w.-]+|docs/[\w.-]+|videos/[\w-]+/(?:final\.mp4|thumb\.jpg|captions\.srt|stills/s\d+\.jpg|presenter/[\w-]+\.png)|boards/[\w-]+/(?:(?:blockout|image|video)/scene\d+\.(?:png|jpg|webp|mp4|mov|webm)|flow/(?:face|body|daily)\.(?:png|jpg|webp)|flow/chat/m\d+-\d+\.(?:png|jpg|webp|mp4|mov|webm)|(?:animatic|animatic_draft|final)\.mp4)|shotlists/[\w-]+/ref/[\w-]+\.(?:png|jpg|webp))$")
 UPLOADS = LOCAL / "uploads"  # 만들기 전에 올린 자료 → 만들기를 누르면 작업 폴더(tmp/<job>)로 옮긴다
 BATCH_RE = re.compile(r"^[a-z0-9]{12,32}$")
 FILE_KINDS = {
@@ -114,7 +129,7 @@ def jobs():
         if not j:
             continue
         if j.get("status") in ACTIVE:
-            if j.get("kind") == "render":
+            if j.get("kind") == "render" or j.get("bg"):
                 j["stale"] = j["id"] not in rendering
             else:
                 st = agent_status() if st is None else st
@@ -619,7 +634,7 @@ def prepare(b):
     if err:
         return 400, {"error": err}
     with lock:
-        if not b.get("force") and any(j["status"] in ACTIVE and not j.get("stale") for j in jobs()):
+        if not b.get("force") and any(j["status"] in ACTIVE and not j.get("stale") and not BOARD_KIND.match(j.get("kind") or "") for j in jobs()):
             return 409, {"error": "이미 만들고 있는 영상이 있습니다"}
         want = b.get("variant") if isinstance(b.get("variant"), dict) else {}
         v = variants.pick({k: x for k, x in want.items() if isinstance(x, str)})
@@ -704,6 +719,284 @@ def watch():
                 update(j["id"], auto=False, status=None if code == 201 else "failed", note=None if code == 201 else r["error"])
         except Exception as e:
             print("자동 렌더 확인 실패:", e, flush=True)
+
+
+# ───────────── 장면 보드 · 샷리스트 · 구글 Flow (board.html) ─────────────
+BOARD_KIND = re.compile(r"^(board|shotlist)")
+BOARD_STEPS = {  # 단계: (지시서, 작업 종류, 제목)
+    "refine": ("board_table.md", "board-refine", "장면표 다듬기"),
+    "flow": ("board_flow.md", "board-flow", "🎬 영상 제작 (구글 Flow)"),
+    "mv": ("board_flow_mv.md", "board-mv", "🎵 뮤직비디오 (Omni 1.2 Ingredients)"),
+}
+MAX_BOARD_FILE = 500 << 20
+
+
+def board_options():
+    return {"video_models": boardtool.VIDEO_MODELS, "default_video_model": boardtool.DEFAULT_VIDEO_MODEL,
+            "image_model": boardtool.IMAGE_MODEL, "mv_model": boardtool.MV_MODEL, "modes": boardtool.MODES,
+            "resolutions": boardtool.RESOLUTIONS, "photo_kinds": boardtool.PHOTO_KINDS, "chat_examples": boardtool.CHAT_EXAMPLES,
+            "aspects": list(boardtool.ASPECTS), "stages": boardtool.STAGES, "browser": "ego 브라우저" if browser() == "ego" else "구글 크롬(Claude in Chrome)"}
+
+
+def flow_browser(slug, folder):
+    """Flow 공통 브라우저 절 — 이 PC 의 브라우저(윈도우 ego · 리눅스 크롬) 쪽만 남긴다."""
+    text = (ROOT / "prompts" / "flow_browser.md").read_text(encoding="utf-8")
+    drop = "chrome" if browser() == "ego" else "ego"
+    text = re.sub(rf"<!--{drop}-->.*?<!--/{drop}-->\n?", "", text, flags=re.S)
+    text = re.sub(r"<!--/?(?:ego|chrome)-->\n?", "", text)
+    return text.replace("{{SLUG}}", slug).replace("{{BOARD_DIR}}", folder)
+
+
+def launch(kind, prompt_file, rep, title, extra, force=False):
+    """지시서에 값을 넣어 Paseo 로 Claude 에이전트를 띄운다. 같은 보드 · 같은 종류가 돌고 있으면 409."""
+    slug = extra.get("slug") or extra.get("shotlist") or ""
+    with lock:
+        busy = [j for j in jobs() if j.get("kind") == kind and slug and slug in (j.get("slug"), j.get("shotlist"))
+                and j["status"] in ACTIVE and not j.get("stale")]
+        if busy and not force:
+            return 409, {"error": f"{title} — 이미 하고 있어요", "job": busy[0]}
+        job = new_job(kind=kind, root=str(ROOT), **extra)
+    text = (ROOT / "prompts" / prompt_file).read_text(encoding="utf-8")
+    rep = {**rep, "JOB_ID": job["id"], "TMP": (LOCAL / "tmp" / job["id"]).as_posix()}
+    if "{{FLOW_BROWSER}}" in text:
+        rep["FLOW_BROWSER"] = flow_browser(rep.get("SLUG", slug), rep.get("BOARD_DIR", ""))
+    for k, x in rep.items():
+        text = text.replace("{{" + k + "}}", str(x))
+    try:
+        out = paseo(["run", "--no-wait", "--json", "--provider", PROVIDER, *(["--mode", MODE] if MODE != "default" else []),
+                     "--title", f"makelong {title}", "--label", "app=makelong", "--label", f"job={job['id']}", "--cwd", str(ROOT), text], 90)
+        info = json.loads(out[out.find("{"):]) if "{" in out else {}
+        _agents["t"] = 0
+        return 201, update(job["id"], agent_id=info.get("agentId") or info.get("id") or "")
+    except Exception as e:
+        return 502, update(job["id"], status="failed", note=f"Paseo 실행 실패: {e}")
+
+
+def shotlist_brief(bd):
+    """보드에 이어 둔 샷리스트(대본 전에 정한 인물 · 배경 · 소품)를 지시서용 글로."""
+    if not bd.get("shotlist"):
+        return "(이어 둔 샷리스트 없음)"
+    try:
+        sl = shottool.load(bd["shotlist"])
+    except ValueError:
+        return "(이어 둔 샷리스트를 찾지 못함)"
+    return f"샷리스트 `{sl['slug']}` ({sl.get('title', '')}) — 장면마다 아래 생김새를 그대로 지킨다:\n" + shottool.brief(sl)
+
+
+def board_rep(slug):
+    bd = boardtool.load(slug)
+    f = boardtool.flow_of(bd)
+    return bd, {"SLUG": slug, "TITLE": (bd.get("title") or slug).replace("`", ""), "ASPECT": bd.get("aspect", "16:9"),
+                "BOARD_DIR": boardtool.path_of(slug).resolve().as_posix(), "TABLE": boardtool.table_md(bd),
+                "IMAGE_MODEL": boardtool.IMAGE_MODEL, "MV_MODEL": boardtool.MV_MODEL, "RES": f["res"],
+                "SHOTLIST": shotlist_brief(bd), "FLOW": boardtool.flow_md(bd)}
+
+
+def board_launch(step, b):
+    """구글 Flow 는 사용자 구글 계정의 크레딧을 쓴다 — 충전 · 구독은 지시서가 막고, 첫 실행은 사이트에서 체크해야 한다."""
+    slug = b.get("slug") or ""
+    bd, rep = board_rep(slug)
+    prompt_file, kind, label = BOARD_STEPS[step]
+    extra = {"slug": slug, "topic": bd.get("title") or slug, "board_step": step}
+    if step in ("flow", "mv"):
+        if b.get("confirm") is not True:
+            return 400, {"error": "구글 Flow 크레딧을 쓰는 단계예요 — 「Flow 크레딧 사용을 허락합니다」에 체크해 주세요"}
+        if not any(s.get("blockout") for s in bd["scenes"]) and not (bd.get("animatic") or {}).get("file"):
+            return 400, {"error": "먼저 ③ 탭에서 무료 덩어리 모션(또는 덩어리 그림)을 만들어 주세요"}
+    if step == "mv":
+        photos = boardtool.flow_of(bd)["photos"]
+        if not (photos.get("face") or photos.get("body")):
+            return 400, {"error": "뮤직비디오는 얼굴 사진이나 전신 사진이 있어야 해요 — ④ 탭의 사진 칸에 넣어 주세요"}
+        if b.get("consent") is not True:
+            return 400, {"error": "사진 속 인물이 본인이거나 사용 허락을 받았다는 확인에 체크해 주세요"}
+        boardtool.update(slug, {"flow": {"mode": "mv"}})
+    if step == "flow":
+        mid = b.get("model") or bd.get("video_model") or boardtool.DEFAULT_VIDEO_MODEL
+        m = next((x for x in boardtool.VIDEO_MODELS if x["id"] == mid), None)
+        if not m:
+            return 400, {"error": f"모르는 영상 모델: {mid}"}
+        boardtool.update(slug, {"video_model": mid, "flow": {"mode": "film"}})
+        rep.update(VIDEO_MODEL=m["label"], VIDEO_MODEL_ID=mid, MIN_SEC=str(m["min"]), MAX_SEC=str(m["max"]))
+        extra["model"] = mid
+    if step != "refine":
+        boardtool.update(slug, {"stage": "flow"})
+    return launch(kind, prompt_file, rep, f"보드 {label} · {bd.get('title', slug)[:30]}", extra, force=bool(b.get("force")))
+
+
+def board_chat(b):
+    slug = b.get("slug") or ""
+    bd, rep = board_rep(slug)
+    text = str(b.get("text") or "").strip()[:4000]
+    if not text:
+        return 400, {"error": "프롬프트를 적어 주세요"}
+    kind = b.get("kind") if b.get("kind") in ("image", "video") else "image"
+    photos = boardtool.flow_of(bd)["photos"]
+    want = [k for k in (b.get("photos") or []) if k in boardtool.PHOTO_KINDS and photos.get(k)]
+    if want and b.get("consent") is not True:
+        return 400, {"error": "사진 속 인물이 본인이거나 사용 허락을 받았다는 확인에 체크해 주세요"}
+    msg = boardtool.chat_add(slug, "user", text, [photos[k]["file"] for k in want])
+    files = "\n".join(f"- {boardtool.PHOTO_KINDS[k]}: `{(ROOT / photos[k]['file']).resolve().as_posix()}`" for k in want) or "- (없음 — 보드의 사진을 쓴다)"
+    rep.update(MSG_ID=msg["id"], CHAT_TEXT=text.replace("\n", "\n> "), CHAT_FILES=files,
+               CHAT_KIND="이미지 (Nano Banana 3)" if kind == "image" else f"영상 (Omni 1.2 Ingredients · {rep['RES']})")
+    code, job = launch("board-flowchat", "board_flow_chat.md", rep, f"Flow 뮤직 채팅 {msg['id']} · {bd.get('title', slug)[:24]}",
+                       {"slug": slug, "topic": bd.get("title") or slug, "msg": msg["id"]}, force=True)
+    if code == 201:
+        boardtool.update_chat(slug, msg["id"], job=job["id"])
+    return code, {**job, "msg": msg["id"]}
+
+
+def board_script(b):
+    """줄거리 + 샷리스트 → Claude 가 대본(장면 글)을 쓰고 장면표를 만든다."""
+    sl = shottool.load(str(b.get("shotlist") or ""))
+    if not (sl.get("story") or "").strip():
+        return 400, {"error": "먼저 ⓪ 탭의 「줄거리」 칸을 채워 주세요 — Claude 가 거기서 대본을 써요"}
+    try:
+        sec = float(b.get("seconds") or 60)
+    except (TypeError, ValueError):
+        sec = 60
+    if not 10 <= sec <= 600:
+        return 400, {"error": "전체 길이는 10~600초"}
+    aspect = b.get("aspect") if b.get("aspect") in boardtool.ASPECTS else "16:9"
+    mode = b.get("mode") if b.get("mode") in boardtool.MODES else "film"
+    safe = lambda x: str(x or "").replace('"', "'").replace("`", "'")  # noqa: E731 — 지시서의 명령 줄에 들어간다
+    return launch("board-script", "board_script.md",
+                  {"SHOTS": sl["slug"], "TITLE": safe(sl.get("title") or sl["slug"])[:60], "SECONDS": f"{sec:g}", "ASPECT": aspect,
+                   "MODE": boardtool.MODES[mode], "STORY": sl["story"], "STYLE": safe(sl.get("style"))[:200] or "",
+                   "LIST": shottool.to_md(sl, prompts=False), "NOTE": str(b.get("note") or "").strip()[:1000] or "(없음)"},
+                  f"보드 대본 쓰기 · {sl.get('title', '')[:30]}", {"shotlist": sl["slug"], "topic": sl.get("title") or sl["slug"]},
+                  force=bool(b.get("force")))
+
+
+def shotlist_launch(step, b):
+    sl = shottool.load(b.get("slug") or "")
+    rep = {"SLUG": sl["slug"], "TITLE": (sl.get("title") or sl["slug"]).replace("`", "")}
+    if step == "fill":
+        if not (sl.get("story") or "").strip():
+            return 400, {"error": "먼저 「줄거리」 칸에 한두 줄 적어 주세요 — Claude 가 거기서 인물·배경·소품을 골라요"}
+        rep.update(STORY=sl["story"], STYLE=sl.get("style") or "(없음)", LIST=shottool.to_md(sl, prompts=False))
+        return launch("shotlist-fill", "shotlist_fill.md", rep, f"샷리스트 채우기 · {sl.get('title', '')[:30]}",
+                      {"shotlist": sl["slug"], "topic": sl.get("title") or sl["slug"]})
+    if not sl["items"]:
+        return 400, {"error": "먼저 인물 · 배경 · 소품을 넣어 주세요"}
+    if b.get("confirm") is not True:
+        return 400, {"error": "구글 Flow 크레딧을 쓰는 단계예요 — 「Flow 크레딧 사용을 허락합니다」에 체크해 주세요"}
+    pins = [u.strip() for u in b.get("pins") or [] if isinstance(u, str) and boardtool.PIN_RE.match(u.strip())][:boardtool.MAX_PINS]
+    rep.update(LIST=shottool.to_md(sl), PINS=", ".join(pins) or "(없음)", BOARD_DIR=shottool.path_of(sl["slug"]).resolve().as_posix())
+    return launch("shotlist-images", "shotlist_images.md", rep, f"샷리스트 그림 (Nano Banana 3) · {sl.get('title', '')[:30]}",
+                  {"shotlist": sl["slug"], "topic": sl.get("title") or sl["slug"]}, force=bool(b.get("force")))
+
+
+def board_bg(slug, kind, fn, done_msg):
+    """이 PC 에서 바로 하는 일(덩어리 그림 · 덩어리 모션 · 이어 붙이기)을 뒤에서."""
+    with lock:
+        job = new_job(kind=kind, bg=True, slug=slug, topic=slug, status="rendering")
+        rendering.add(job["id"])
+
+    def work():
+        try:
+            fn(slug)
+            update(job["id"], status="done", note=done_msg)
+        except Exception as e:  # noqa: BLE001
+            update(job["id"], status="failed", note=str(e)[-600:])
+        finally:
+            rendering.discard(job["id"])
+
+    threading.Thread(target=work, daemon=True).start()
+    return job
+
+
+def board_post(path, b):
+    try:
+        if path == "/api/board/new":
+            bd = boardtool.create(str(b.get("text") or "")[:20000], b.get("seconds") or None, b.get("aspect") or "16:9",
+                                  str(b.get("title") or ""), str(b.get("style") or ""))
+            if b.get("shotlist"):  # 대본 전에 만든 샷리스트를 이어 둔다
+                shottool.load(b["shotlist"])
+                bd = boardtool.update(bd["slug"], {"shotlist": b["shotlist"]})
+            return 201, bd
+        if path == "/api/board/script":
+            return board_script(b)
+        slug = b.get("slug") or ""
+        boardtool.load(slug)  # 없는 보드면 ValueError
+        if path == "/api/board/save":
+            return 200, boardtool.update(slug, b)
+        if path == "/api/board/blockout":
+            return 201, board_bg(slug, "board-blockout", boardtool.blockout, "덩어리 그림 완료")
+        if path == "/api/board/animatic":
+            busy = [j for j in jobs() if j.get("kind") == "board-animatic" and j.get("slug") == slug and j["status"] in ACTIVE and not j.get("stale")]
+            if busy:
+                return 409, {"error": "덩어리 모션을 이미 만드는 중이에요", "job": busy[0]}
+            draft = bool(b.get("draft"))
+            return 201, board_bg(slug, "board-animatic", lambda s: boardtool.animatic(s, draft), "덩어리 모션 완료 → animatic.mp4 · 다음은 ④ 🎬 영상 제작")
+        if path == "/api/board/join":
+            return 201, board_bg(slug, "board-join", boardtool.join, "장면 영상 이어 붙이기 완료 → final.mp4")
+        if path == "/api/board/chat":
+            return board_chat(b)
+        if path == "/api/board/photo_from":
+            src = str(b.get("file") or "")
+            if not re.match(rf"^boards/{re.escape(slug)}/flow/chat/m\d+-\d+\.(?:png|jpg|webp)$", src):
+                return 400, {"error": "채팅 답 그림만 사진 칸에 넣을 수 있어요"}
+            return 201, boardtool.place_photo(slug, b.get("kind"), ROOT / src, f"chat:{Path(src).name}")
+        step = path.rsplit("/", 1)[-1]
+        if step in BOARD_STEPS:
+            return board_launch(step, b)
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    return 404, {"error": "없는 주소입니다"}
+
+
+def shotlist_post(path, b):
+    try:
+        if path == "/api/shotlist/new":
+            return 201, shottool.create(str(b.get("title") or ""), str(b.get("story") or ""), str(b.get("style") or ""))
+        slug = b.get("slug") or ""
+        sl = shottool.load(slug)
+        if path == "/api/shotlist/add":
+            it = shottool.add_item(sl, b.get("kind"))
+            return 201, {**shottool.save(sl), "added": it["id"]}
+        if path == "/api/shotlist/save":
+            return 200, shottool.update(slug, b)
+        if path in ("/api/shotlist/fill", "/api/shotlist/images"):
+            return shotlist_launch(path.rsplit("/", 1)[-1], b)
+    except shottool.ConflictError as e:
+        return 409, {"error": str(e)}
+    except ValueError as e:
+        return 400, {"error": str(e)}
+    return 404, {"error": "없는 주소입니다"}
+
+
+def board_put(handler, u):
+    """PUT /api/board/file · /api/shotlist/file — 손으로 만든 그림 · 영상 · 인물 사진 넣기 (본문 = 파일)."""
+    q = {k: v[0] for k, v in parse_qs(u.query).items()}
+    name = Path(q.get("name", "file")).name
+    ext = Path(name).suffix.lower()
+    n = int(handler.headers.get("Content-Length") or 0)
+    shots = u.path == "/api/shotlist/file"
+    try:
+        slug = q.get("slug", "")
+        (shottool if shots else boardtool).load(slug)
+        folder = (shottool if shots else boardtool).path_of(slug)
+        stage = "ref" if shots else q.get("stage", "")
+        ok = boardtool.IMAGE_EXT if stage in ("ref", "photo", "image") else boardtool.VIDEO_EXT if stage == "video" else set()
+        if ext not in ok or not 0 < n <= MAX_BOARD_FILE:
+            return 400, {"error": f"넣을 수 있는 파일: {' · '.join(sorted(ok)) or '(단계를 확인해 주세요)'} (500MB 이하)"}
+        tmp = folder / "_tmp" / f"upload_{uuid.uuid4().hex[:6]}{ext}"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        with open(tmp, "wb") as f:
+            left = n
+            while left > 0 and (chunk := handler.rfile.read(min(1 << 20, left))):
+                f.write(chunk)
+                left -= len(chunk)
+        try:
+            if shots:
+                return 201, shottool.place(slug, q.get("item", ""), q.get("shot", ""), tmp, f"upload:{name}")
+            if stage == "photo":
+                return 201, boardtool.place_photo(slug, q.get("kind", ""), tmp, f"upload:{name}")
+            return 201, boardtool.place(slug, stage, int(q.get("scene") or 0), tmp, f"upload:{name}")
+        finally:
+            tmp.unlink(missing_ok=True)
+    except ValueError as e:
+        return 400, {"error": str(e)}
 
 
 class Server(ThreadingHTTPServer):
@@ -800,6 +1093,25 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_video(fp) if fp and fp.is_file() else self.send_error(404)
         if path == "/api/videos":
             return self.send_json(200, {"videos": videos()})
+        if path == "/api/boards":
+            return self.send_json(200, read_json(boardtool.BOARDS / "index.json", {"boards": []}))
+        if path == "/api/board/options":
+            return self.send_json(200, board_options())
+        if path == "/api/board":
+            try:
+                return self.send_json(200, boardtool.load(q.get("slug", "")))
+            except ValueError as e:
+                return self.send_json(404, {"error": str(e)})
+        if path == "/api/shotlists":
+            return self.send_json(200, read_json(shottool.SHOTLISTS / "index.json", {"shotlists": []}))
+        if path == "/api/shotlist/options":
+            return self.send_json(200, {"kinds": {k: {"label": v["label"], "icon": v["icon"], "shots": [{"key": a, "label": b} for a, b, _ in v["shots"]]}
+                                                  for k, v in shottool.KINDS.items()}})
+        if path == "/api/shotlist":
+            try:
+                return self.send_json(200, shottool.load(q.get("slug", "")))
+            except ValueError as e:
+                return self.send_json(404, {"error": str(e)})
         if path == "/api/variants":
             v = variants.pick(q)
             return self.send_json(200, {"catalog": variants.catalog(), "next": v})
@@ -821,6 +1133,16 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     do_HEAD = do_GET
+
+    def do_PUT(self):
+        """장면 보드 · 샷리스트에 파일 넣기 — 사용자 지정 헤더로 다른 사이트의 몰래 보내기를 막는다."""
+        u = urlparse(self.path)
+        origin = self.headers.get("Origin")
+        if self.headers.get("X-Makelong-Upload") != "1" or (origin and urlparse(origin).netloc != self.headers.get("Host")):
+            return self.send_json(403, {"error": "허용되지 않은 요청입니다"})
+        if u.path in ("/api/board/file", "/api/shotlist/file"):
+            return self.send_json(*board_put(self, u))
+        return self.send_json(404, {"error": "없는 주소입니다"})
 
     def do_POST(self):
         # 다른 웹사이트가 몰래 버튼을 누르지 못하게
@@ -862,6 +1184,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(*cast_delete(b))
         if self.path == "/api/make":
             return self.send_json(*prepare(b))
+        if self.path.startswith("/api/board/"):
+            return self.send_json(*board_post(self.path, b))
+        if self.path.startswith("/api/shotlist/"):
+            return self.send_json(*shotlist_post(self.path, b))
         if self.path == "/api/render":
             return self.send_json(*render(str(b.get("slug") or "")))
         return self.send_json(404, {"error": "없는 주소입니다"})
