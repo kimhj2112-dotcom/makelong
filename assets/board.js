@@ -132,7 +132,36 @@ function renderFlow() {
       <p class="hint">프레임(장면)마다 동작을 적으면 Flow 에서 프레임마다 저장한 뒤 <b>Animate</b> 를 눌러요. 동작을 비우면 「화면」 칸에서 뽑아요.</p>`;
   }
   renderChat();
+  renderDaily();
   renderCost();
+}
+
+// 🆓 날마다 무료 크레딧으로 만들기 — 하루 50 크레딧 몫씩, 이 PC 의 서버가 날마다 이어서
+function renderDaily() {
+  const e = B.estimate; if (!e || !e.daily) { $("#fDaily").innerHTML = ""; return; }
+  const m = FL().mode, p = e.daily[m], d = e.daily_set || {}, on = !!d.on && d.mode === m;
+  const rng = p.scenes.length ? `장면 ${p.scenes[0]}${p.scenes.length > 1 ? "–" + p.scenes.at(-1) : ""} (${p.credits} 크레딧)` : "없음";
+  const what = m === "mv" ? "뮤직비디오 (Omni 1.2 Ingredients)" : "일반 영상 (Veo 3.1 Lite 만)";
+  const state = !p.todo ? "✅ 모든 장면에 영상이 있어요"
+    : on ? `🟢 켜짐 · 날마다 ${d.hour ?? 9}시 넘어서 이 PC 가 이어서 만들어요${d.last ? ` · 마지막 ${esc(d.last)}` : ""} · 다음 몫 ${rng}`
+    : `다음 몫 ${rng}`;
+  $("#fDaily").innerHTML = `<div class="final-go">
+      <button class="icon-btn big ${on ? "on" : ""}" id="btnDaily"><span class="ic" aria-hidden="true">🆓</span><b>${on ? "날마다 무료로 만드는 중 — 끄기" : "날마다 무료 크레딧으로 만들기"}</b>
+        <small>${what} · 하루 ${p.budget} 크레딧 · 남은 ${p.todo}/${p.total}장면 · 약 ${p.days}일 · 0원</small></button>
+      <p class="hint">${state}. 켜면 오늘 몫을 바로 시작하고, 다음 날부터는 서버가 날마다 다음 장면을 이어 만들어요 (이 PC 와 서버가 켜져 있어야 해요). 다 되면 이어 붙여 final.mp4 를 만들고 저절로 꺼져요. 크레딧이 모자라면 충전하지 않고 그날은 멈춰요.</p></div>`;
+  $("#btnDaily").onclick = async (ev) => {
+    ripple(ev);
+    if (on) { await post("/api/board/daily", { slug: B.slug, on: false }); toast("날마다 무료 만들기를 껐어요"); return openBoard(B.slug, false); }
+    if (!flowOk()) return toast("「구글 Flow 크레딧 사용을 허락합니다」에 체크해 주세요");
+    if (m === "mv" && !$("#mvConsent").checked) return toast("뮤직비디오는 「사진 속 인물이 본인이거나 사용 허락을 받았어요」에 체크해 주세요");
+    if (dirty) await save();
+    if (m === "mv") await saveFrames();
+    try {
+      const r = await post("/api/board/daily", { slug: B.slug, on: true, mode: m, confirm: true, consent: m === "mv" ? $("#mvConsent").checked : undefined });
+      toast(r.job ? `🆓 오늘 몫(${rng})을 시작했어요 — 내일부터 날마다 이어서` : `🆓 켰어요 — ${r.note || "내일부터 이어서"}`);
+      await openBoard(B.slug, false); loadJobs();
+    } catch (err) { toast(err.message); }
+  };
 }
 
 // 원화 환산 설정 — 이 PC 브라우저에 기억 (요금제 · 월 요금 · 환율 · 남은 크레딧)

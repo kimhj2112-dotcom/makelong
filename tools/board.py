@@ -20,6 +20,7 @@ higsmake 의 장면 보드와 같은 흐름이고, 마지막 영상 제작만 �
 덩어리 모션: 보드 폴더에 animatic.py 가 있으면 그것(3D 덩어리 장면)을, 없으면 덩어리 그림을 장면 시간대로 이어 만든다.
 """
 import argparse
+import json
 import math
 import os
 import re
@@ -123,7 +124,82 @@ def estimate(b):
            "veo": round(veo), "omni": round(omni), "mv": round(omni),
            "daily_free": c["daily_free"], "monthly": c["monthly"], "source": SOURCE}
     out["days_free_veo"] = math.ceil(out["veo"] / c["daily_free"]) if sc else 0
+    out["daily"] = {m: daily_plan(b, m) for m in MODES}
+    out["daily_set"] = f.get("daily") or {}
     return out
+
+
+def scene_cost(s, mode, res):
+    """장면 하나의 예상 크레딧 — 일반 영상은 Veo 3.1 Lite 클립, 뮤직비디오는 Omni 초당."""
+    c = FLOW_CREDITS
+    if mode == "mv":
+        return math.ceil(float(s["dur"]) * c["omni_per_sec"]["360p" if res == "360p" else "720p"])
+    return _clips(s["dur"], c["veo_lite_max"]) * c["veo_lite_clip"]
+
+
+def scene_done(s):
+    return bool((s.get("video") or {}).get("file") or s.get("covered_by"))
+
+
+def daily_plan(b, mode=None, budget=None):
+    """🆓 날마다 무료 크레딧 — 아직 영상이 없는 장면을 앞에서부터, 하루 한도(50) 안에서 고른다."""
+    f = flow_of(b)
+    mode, res = mode if mode in MODES else f["mode"], f["res"]
+    budget = budget or FLOW_CREDITS["daily_free"]
+    todo = [s for s in b.get("scenes", []) if not scene_done(s)]
+    pick, spent = [], 0
+    for s in todo:
+        cost = scene_cost(s, mode, res)
+        if spent + cost > budget:
+            break
+        pick.append(s["n"]); spent += cost
+    rest = sum(scene_cost(s, mode, res) for s in todo)
+    days, left = 0, list(todo)
+    while left:  # 하루 한도로 며칠 걸리는지 (장면을 나누지 않는다)
+        days += 1; day = 0
+        while left and day + scene_cost(left[0], mode, res) <= budget:
+            day += scene_cost(left.pop(0), mode, res)
+        if day == 0:
+            left.pop(0)  # 한도보다 비싼 장면 — 그날 하나만
+    return {"mode": mode, "res": res, "budget": budget, "scenes": pick, "credits": spent,
+            "todo": len(todo), "total": len(b.get("scenes", [])), "rest_credits": rest, "days": days}
+
+
+def daily_md(b, plan):
+    """작업 지시서에 넣는 오늘 몫."""
+    if not plan["scenes"]:
+        return ""
+    a, z = plan["scenes"][0], plan["scenes"][-1]
+    rng = f"{a}" if a == z else f"{a}–{z}"
+    mv = plan["mode"] == "mv"
+    return f"""## 🆓 오늘은 「날마다 무료 크레딧」으로 — 이 절이 아래 순서보다 우선한다
+- 오늘 한도 **{plan['budget']} 크레딧** (구글 Flow 하루 무료 크레딧). 오늘 만들 장면: **{', '.join(map(str, plan['scenes']))}** (예상 {plan['credits']} 크레딧). **이 장면만** 만든다 — 다른 장면, 이미 영상이 있는 장면은 건드리지 않는다.
+- 만들기 전에 Flow 의 크레딧 표시를 읽는다. 오늘 쓴 합이 {plan['budget']} 을 넘게 되면 그 장면은 만들지 않고 멈춘다. 크레딧이 모자란다는 표시 · 충전 창이 뜨면 닫고 그 자리에서 멈춘다 — 실패가 아니라 「내일 이어서」다.
+{"- 뮤직비디오: 오늘 장면만 프레임으로 저장하고 Animate 한다. 프레임마다 영상이 나오면 장면마다 넣는다. 한 편으로 나오면 장면 " + str(a) + " 에 넣고, 같이 들어간 나머지 오늘 장면은 `python tools/board.py covered " + b["slug"] + " --scene N --by " + str(a) + "` 로 표시한다." if mv else "- 장면 이미지(Nano Banana 3)는 크레딧이 들지 않으니 오늘 장면 것만 만든다. 영상은 Veo 3.1 Lite 만 쓴다 — Omni 로 넘어가지 않는다."}
+- 이어 붙이기(join)는 **모든 장면에 영상이 생겼을 때만** 한다.
+- 끝: `python tools/job.py {{{{JOB_ID}}}} --status done --note "🆓 오늘 장면 {rng} · <쓴 크레딧> 크레딧 · 남은 장면 <K>개 (내일 이어서)"`.
+"""
+
+
+def set_daily(slug, on, hour=None):
+    b = load(slug)
+    f = flow_of(b)
+    d = {**(f.get("daily") or {}), "on": bool(on)}
+    if hour is not None:
+        d["hour"] = max(0, min(23, int(hour)))
+    f["daily"] = d
+    b["flow"] = f
+    save(b)
+    return d
+
+
+def covered(slug, n, by):
+    """한 편으로 나온 뮤직비디오에 같이 들어간 장면 — 다시 만들지 않는다."""
+    b = load(slug)
+    for s in b["scenes"]:
+        if s["n"] == n:
+            s["covered_by"] = by
+    save(b)
 
 
 def estimate_md(b):
@@ -709,6 +785,8 @@ if __name__ == "__main__":
     p = sub.add_parser("animatic"); p.add_argument("slug"); p.add_argument("--draft", action="store_true")
     p = sub.add_parser("stage"); p.add_argument("slug"); p.add_argument("stage", choices=STAGES)
     p = sub.add_parser("cost"); p.add_argument("slug")
+    p = sub.add_parser("covered"); p.add_argument("slug"); p.add_argument("--scene", type=int, required=True); p.add_argument("--by", type=int, required=True)
+    p = sub.add_parser("daily"); p.add_argument("slug")
     p = sub.add_parser("mode"); p.add_argument("slug"); p.add_argument("mode", choices=list(MODES))
     p = sub.add_parser("reply"); p.add_argument("slug"); p.add_argument("--msg", required=True); p.add_argument("--text", required=True)
     p.add_argument("--file", action="append", default=[])
@@ -738,6 +816,10 @@ if __name__ == "__main__":
             print(animatic(a.slug, a.draft))
         elif a.cmd == "cost":
             print(estimate_md(load(a.slug)))
+        elif a.cmd == "covered":
+            covered(a.slug, a.scene, a.by); print(f"장면 {a.scene} ← 장면 {a.by} 영상에 포함")
+        elif a.cmd == "daily":
+            print(json.dumps(daily_plan(load(a.slug)), ensure_ascii=False))
         elif a.cmd == "mode":
             print(update(a.slug, {"flow": {"mode": a.mode}})["flow"]["mode"])
         elif a.cmd == "reply":

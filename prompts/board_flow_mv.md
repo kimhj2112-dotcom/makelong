@@ -18,6 +18,8 @@
 
 {{ESTIMATE}}
 
+{{DAILY}}
+
 {{FLOW_BROWSER}}
 
 ## 순서

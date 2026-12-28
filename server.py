@@ -23,6 +23,7 @@
   POST /api/render   {"slug"}                                      준비된 영상을 이 PC에서 렌더
 
 장면 보드 (board.html · higsmake 와 같은 흐름 → 마지막 영상 제작은 구글 Flow · tools/board.py · tools/shotlist.py)
+  POST /api/board/daily {slug, on, mode, confirm, consent} — 🆓 날마다 무료 크레딧으로 만들기
   POST /api/job/cancel {id} — ⏹ 작업 취소 (에이전트 멈춤 · 렌더 끄기)
   GET  /api/boards · /api/board?slug= · /api/board/options · /api/shotlists · /api/shotlist?slug= · /api/shotlist/options
   POST /api/shotlist/new|add|save   샷리스트 (대본 전 인물 · 배경 · 소품)      POST /api/shotlist/fill {"slug"}  Claude 가 줄거리에서 채움
@@ -48,6 +49,7 @@ import threading
 import time
 import uuid
 from datetime import datetime
+import platform
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -743,9 +745,16 @@ def render(slug):
 
 
 def watch():
-    """준비가 끝난 자동 작업은 버튼을 기다리지 않고 바로 영상을 만든다."""
+    """준비가 끝난 자동 작업은 버튼을 기다리지 않고 바로 영상을 만든다. 1분마다 🆓 날마다 무료 만들기도 본다."""
+    last_daily = 0
     while True:
         time.sleep(5)
+        if time.time() - last_daily > 60:
+            last_daily = time.time()
+            try:
+                daily_tick()
+            except Exception as e:  # noqa: BLE001
+                print("날마다 무료 만들기 확인 실패:", e, flush=True)
         try:
             for f in JOBS.glob("*.json"):
                 j = read_json(f) or {}
@@ -827,7 +836,7 @@ def board_rep(slug):
     return bd, {"SLUG": slug, "TITLE": (bd.get("title") or slug).replace("`", ""), "ASPECT": bd.get("aspect", "16:9"),
                 "BOARD_DIR": boardtool.path_of(slug).resolve().as_posix(), "TABLE": boardtool.table_md(bd),
                 "IMAGE_MODEL": boardtool.IMAGE_MODEL, "MV_MODEL": boardtool.MV_MODEL, "RES": f["res"],
-                "SHOTLIST": shotlist_brief(bd), "FLOW": boardtool.flow_md(bd), "ESTIMATE": boardtool.estimate_md(bd)}
+                "SHOTLIST": shotlist_brief(bd), "FLOW": boardtool.flow_md(bd), "ESTIMATE": boardtool.estimate_md(bd), "DAILY": ""}
 
 
 def board_launch(step, b):
@@ -848,6 +857,15 @@ def board_launch(step, b):
         if b.get("consent") is not True:
             return 400, {"error": "사진 속 인물이 본인이거나 사용 허락을 받았다는 확인에 체크해 주세요"}
         boardtool.update(slug, {"flow": {"mode": "mv"}})
+    if b.get("daily") and step in ("flow", "mv"):  # 🆓 날마다 무료 크레딧 — 오늘 몫(50 크레딧)만
+        plan = boardtool.daily_plan(bd, "mv" if step == "mv" else "film")
+        if not plan["scenes"]:
+            return 409, {"error": "남은 장면이 없어요 — 모든 장면에 영상이 있어요" if not plan["todo"] else "오늘 한도로 만들 수 있는 장면이 없어요"}
+        rep["DAILY"] = boardtool.daily_md(bd, plan)
+        extra.update(daily=True, scenes=plan["scenes"], credits=plan["credits"])
+        label += f" · 🆓 무료 장면 {plan['scenes'][0]}–{plan['scenes'][-1]}"
+        if step == "flow":
+            b = {**b, "model": "veo31"}  # 무료 몫은 Veo 3.1 Lite 만 (Omni 로 넘어가지 않는다)
     if step == "flow":
         mid = b.get("model") or bd.get("video_model") or boardtool.DEFAULT_VIDEO_MODEL
         m = next((x for x in boardtool.VIDEO_MODELS if x["id"] == mid), None)
@@ -859,6 +877,72 @@ def board_launch(step, b):
     if step != "refine":
         boardtool.update(slug, {"stage": "flow"})
     return launch(kind, prompt_file, rep, f"보드 {label} · {bd.get('title', slug)[:30]}", extra, force=bool(b.get("force")))
+
+
+DAILY_HOUR = 9  # 날마다 무료 크레딧 작업을 시작하는 시각 (이 PC 의 시계)
+
+
+def board_daily(b):
+    """🆓 날마다 무료 크레딧으로 만들기 — 켜면 오늘 몫을 바로 시작하고, 내일부터는 이 PC 의 서버가 날마다 이어서 한다."""
+    slug = b.get("slug") or ""
+    bd = boardtool.load(slug)
+    if not b.get("on"):
+        return 200, boardtool.set_daily(slug, False)
+    mode = b.get("mode") if b.get("mode") in boardtool.MODES else boardtool.flow_of(bd)["mode"]
+    if b.get("confirm") is not True:
+        return 400, {"error": "구글 Flow 크레딧을 쓰는 단계예요 — 「Flow 크레딧 사용을 허락합니다」에 체크해 주세요"}
+    if mode == "mv" and b.get("consent") is not True:
+        return 400, {"error": "사진 속 인물이 본인이거나 사용 허락을 받았다는 확인에 체크해 주세요"}
+    d = boardtool.set_daily(slug, True, b.get("hour", DAILY_HOUR))
+    bd = boardtool.load(slug)
+    f = boardtool.flow_of(bd)
+    f["daily"] = {**d, "mode": mode, "pc": platform.node(), "consent": mode == "mv"}
+    bd["flow"] = f
+    boardtool.save(bd)
+    code, r = run_daily(slug)
+    return (200 if code in (201, 409) else code), {"daily": f["daily"], "job": r if code == 201 else None, "note": None if code == 201 else r.get("error")}
+
+
+def run_daily(slug):
+    """오늘 몫 하나를 띄운다. 이미 돌고 있거나 오늘 했으면 409."""
+    bd = boardtool.load(slug)
+    d = (boardtool.flow_of(bd).get("daily") or {})
+    today = datetime.now().strftime("%Y-%m-%d")
+    if d.get("last") == today:
+        lj = read_json(JOBS / f"{d.get('last_job', '')}.json") or {}
+        if lj.get("status") not in ("failed", "canceled"):  # 오늘 몫이 멈췄거나 취소됐으면 다시 할 수 있다
+            return 409, {"error": "오늘 몫은 이미 시작했어요 — 내일 이어서 해요"}
+    step = "mv" if d.get("mode") == "mv" else "flow"
+    busy = [j for j in jobs() if j.get("slug") == slug and j.get("kind") in ("board-flow", "board-mv") and j["status"] in ACTIVE and not j.get("stale")]
+    if busy:
+        return 409, {"error": "이 보드의 영상 작업이 이미 돌고 있어요 — 끝나면 이어서 해요"}
+    plan = boardtool.daily_plan(bd, "mv" if step == "mv" else "film")
+    if not plan["todo"]:
+        boardtool.set_daily(slug, False)
+        return 409, {"error": "모든 장면에 영상이 생겼어요 — 날마다 만들기를 껐어요"}
+    code, r = board_launch(step, {"slug": slug, "confirm": True, "consent": bool(d.get("consent")), "daily": True})
+    if code == 201:
+        bd = boardtool.load(slug)
+        f = boardtool.flow_of(bd)
+        f["daily"] = {**(f.get("daily") or {}), "last": today, "last_job": r["id"]}
+        bd["flow"] = f
+        boardtool.save(bd)
+    return code, r
+
+
+def daily_tick():
+    """서버가 1분마다 — 켜 둔 보드 중 이 PC 에서 켠 것만, 하루 한 번 정해진 시각 뒤에."""
+    now = datetime.now()
+    for f in boardtool.BOARDS.glob("*/board.json"):
+        d = ((read_json(f) or {}).get("flow") or {}).get("daily") or {}
+        if not d.get("on") or d.get("pc") != platform.node() or now.hour < int(d.get("hour", DAILY_HOUR)) or d.get("last") == now.strftime("%Y-%m-%d"):
+            continue
+        try:
+            code, r = run_daily(f.parent.name)
+            if code not in (201, 409):
+                print("날마다 무료 만들기 실패:", f.parent.name, r.get("error"), flush=True)
+        except Exception as e:  # noqa: BLE001
+            print("날마다 무료 만들기 확인 실패:", f.parent.name, e, flush=True)
 
 
 def board_chat(b):
@@ -961,6 +1045,8 @@ def board_post(path, b):
             return 201, bd
         if path == "/api/board/script":
             return board_script(b)
+        if path == "/api/board/daily":
+            return board_daily(b)
         slug = b.get("slug") or ""
         boardtool.load(slug)  # 없는 보드면 ValueError
         if path == "/api/board/save":

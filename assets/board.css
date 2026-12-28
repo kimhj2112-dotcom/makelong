@@ -180,3 +180,5 @@
 .cost .cset label { display: flex; flex-direction: column; }
 .cost .cset input, .cost .cset select { width: 120px; }
 .cost .hint.warn { color: #b45309; }
+
+.daily .icon-btn.on { outline: 2px solid var(--ok, #22c55e); }
