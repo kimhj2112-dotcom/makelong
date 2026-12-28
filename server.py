@@ -735,7 +735,7 @@ def board_options():
     return {"video_models": boardtool.VIDEO_MODELS, "default_video_model": boardtool.DEFAULT_VIDEO_MODEL,
             "image_model": boardtool.IMAGE_MODEL, "mv_model": boardtool.MV_MODEL, "modes": boardtool.MODES,
             "resolutions": boardtool.RESOLUTIONS, "photo_kinds": boardtool.PHOTO_KINDS, "chat_examples": boardtool.CHAT_EXAMPLES,
-            "aspects": list(boardtool.ASPECTS), "stages": boardtool.STAGES, "credits": boardtool.FLOW_CREDITS, "credit_source": boardtool.SOURCE, "browser": "ego 브라우저" if browser() == "ego" else "구글 크롬(Claude in Chrome)"}
+            "aspects": list(boardtool.ASPECTS), "stages": boardtool.STAGES, "credits": boardtool.FLOW_CREDITS, "credit_source": boardtool.SOURCE, "prices": boardtool.FLOW_PRICES, "browser": "ego 브라우저" if browser() == "ego" else "구글 크롬(Claude in Chrome)"}
 
 
 def flow_browser(slug, folder):

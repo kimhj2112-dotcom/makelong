@@ -135,18 +135,64 @@ function renderFlow() {
   renderCost();
 }
 
+// 원화 환산 설정 — 이 PC 브라우저에 기억 (요금제 · 월 요금 · 환율 · 남은 크레딧)
+const PKEY = "ml-flow-price";
+function priceSet() {
+  const P = OPT.prices, d = JSON.parse(localStorage.getItem(PKEY) || "{}");
+  const plan = P.plan_krw[d.plan] != null ? d.plan : P.plan;
+  return { plan, fee: +d.fee > 0 ? +d.fee : P.plan_krw[plan], fx: +d.fx > 0 ? +d.fx : P.usd_krw, bal: d.bal === "" || d.bal == null ? null : +d.bal };
+}
+let costTab = "cost";
+const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
+
 function renderCost() {
   const e = B.estimate; if (!e) { $("#fCost").innerHTML = ""; return; }
-  const c = OPT.credits, mv = FL().mode === "mv";
+  const c = OPT.credits, P = OPT.prices, S = priceSet(), mv = FL().mode === "mv";
+  const perPlan = S.fee / c.monthly[S.plan];                 // 구독료 ÷ 한 달 크레딧
+  const perTop = (P.topup[0][1] / P.topup[0][0]) * S.fx;     // 충전 1크레딧
+  const money = (n) => typeof n === "number" ? `<small>${S.plan} 구독 ${won(n * perPlan)} · 충전 ${won(n * perTop)}</small>` : "";
   const rows = mv
-    ? [["🎵 뮤직비디오 · Omni 1.2 Ingredients", `약 ${e.mv}`, `${e.seconds}초 × 초당 ${c.omni_per_sec[e.res]} (Omni Flash 1.2 단가로 추정)`]]
-    : [["🍌 장면 이미지 · Nano Banana 3", "화면에서 확인", `${e.image.count}장 · 공식 단가 표에 없음`],
-       ["🎬 Veo 3.1 Lite 만", e.veo, `클립당 ${c.veo_lite_clip} · 8초까지 · 하루 무료 ${c.daily_free}이면 ${e.days_free_veo}일`],
-       ["🎬 Omni 1.2 Flash 만", e.omni, `${e.seconds}초 × 초당 ${c.omni_per_sec[e.res]} (${e.res})`],
-       ["🎬 기본 (Veo Lite → 모자라면 Omni)", `${e.veo}~${e.omni}`, "Veo Lite 로 다 되면 낮은 쪽"]];
-  $("#fCost").innerHTML = `<h4>💳 예상 구글 Flow 크레딧 <small>${e.scenes}장면 · ${e.seconds}초 · ${e.res} · 프롬프트당 결과 1개 기준</small></h4>
-    <table class="stbl"><tbody>${rows.map(([a, b, d]) => `<tr><td>${a}</td><td class="t"><b>${b}</b></td><td><small>${esc(d)}</small></td></tr>`).join("")}</tbody></table>
-    <p class="hint">크레딧: 모든 계정 하루 ${c.daily_free} (안 쓰면 사라짐) · 한 달 추가 Plus ${c.monthly.Plus} · Pro ${c.monthly.Pro} · Ultra ${c.monthly.Ultra}. 결과를 2개씩 받으면 2배. 단가 출처: ${esc(OPT.credit_source)} — Flow 화면의 표시가 우선이에요.</p>`;
+    ? [["🎵 뮤직비디오 · Omni 1.2 Ingredients", `약 ${e.mv}`, e.mv, `${e.seconds}초 × 초당 ${c.omni_per_sec[e.res]} (Omni Flash 1.2 단가로 추정)`]]
+    : [["🍌 장면 이미지 · Nano Banana 3", "0 (확인됨)", null, `${e.image.count}장 · 샷리스트 28장 만들 때 크레딧이 줄지 않았어요`],
+       ["🎬 Veo 3.1 Lite 만", e.veo, e.veo, `클립당 ${c.veo_lite_clip} · 8초까지 · 하루 무료 ${c.daily_free}이면 ${e.days_free_veo}일`],
+       ["🎬 Omni 1.2 Flash 만", e.omni, e.omni, `${e.seconds}초 × 초당 ${c.omni_per_sec[e.res]} (${e.res})`],
+       ["🎬 기본 (Veo Lite → 모자라면 Omni)", `${e.veo}~${e.omni}`, null, "Veo Lite 로 다 되면 낮은 쪽"]];
+  const most = mv ? e.mv : e.omni, least = mv ? e.mv : e.veo;
+  const tabs = `<div class="ctabs" role="tablist">${[["cost", "💳 예상 비용"], ["topup", "➕ 크레딧 충전"]].map(([k, l]) => `<button role="tab" data-ct="${k}" aria-selected="${costTab === k}">${l}</button>`).join("")}</div>`;
+  const set = `<div class="cset">
+      <label><small>내 요금제</small><select data-p="plan">${Object.keys(P.plan_krw).map((k) => `<option ${k === S.plan ? "selected" : ""}>${k}</option>`).join("")}</select></label>
+      <label><small>월 요금 (원)</small><input type="number" min="0" step="100" data-p="fee" value="${S.fee}"></label>
+      <label><small>환율 (원/$)</small><input type="number" min="1" step="1" data-p="fx" value="${S.fx}"></label>
+      <label><small>남은 크레딧 (Flow 화면)</small><input type="number" min="0" step="1" data-p="bal" value="${S.bal ?? ""}" placeholder="예: 250"></label></div>`;
+  let body;
+  if (costTab === "cost") {
+    body = `<table class="stbl"><tbody>${rows.map(([a, b, n, d]) => `<tr><td>${a}</td><td class="t"><b>${b}</b><br>${money(n)}</td><td><small>${esc(d)}</small></td></tr>`).join("")}</tbody></table>
+      <p class="hint">원화: <b>${S.plan} 구독 단가</b> = 월 ${won(S.fee)} ÷ ${c.monthly[S.plan]} 크레딧 = 1크레딧 약 ${perPlan.toFixed(1)}원 (이미 내는 구독료 안에서 쓰는 몫) · <b>충전</b> = $${P.topup[0][1]}/${P.topup[0][0].toLocaleString()} 크레딧 × ${S.fx.toLocaleString()}원 = 1크레딧 약 ${perTop.toFixed(1)}원. 하루 무료 ${c.daily_free} 크레딧만 쓰면 0원.</p>`;
+  } else {
+    const bal = S.bal ?? (c.monthly[S.plan] + c.daily_free);
+    const need = Math.max(0, most - bal), needLo = Math.max(0, least - bal);
+    const can = P.topup_plans.includes(S.plan);
+    const pk = (n) => { const out = []; let left = n; for (const [cr, usd] of [...P.topup].sort((a, b) => b[0] - a[0])) { const k = Math.floor(left / cr); if (k) { out.push([cr, usd, k]); left -= k * cr; } } if (left > 0) { const [cr, usd] = P.topup.reduce((a, b) => a[0] < b[0] ? a : b); const f = out.find((x) => x[0] === cr); f ? f[2]++ : out.push([cr, usd, 1]); } return out; };
+    const plan = need ? pk(need) : [];
+    const sum = plan.reduce((t, [, usd, k]) => t + usd * k, 0);
+    body = `<table class="stbl"><thead><tr><td>충전 묶음</td><td class="t">달러</td><td>원화 (환율 ${S.fx.toLocaleString()}원)</td></tr></thead><tbody>
+      ${P.topup.map(([cr, usd]) => `<tr><td>${cr.toLocaleString()} 크레딧</td><td class="t"><b>$${usd}</b></td><td>약 <b>${won(usd * S.fx)}</b> <small>· 1크레딧 ${(usd * S.fx / cr).toFixed(1)}원 · 이 보드 ${Math.floor(cr / Math.max(1, most))}편 분량</small></td></tr>`).join("")}
+      </tbody></table>
+      <p class="hint">이 보드: ${least === most ? most : `${least}~${most}`} 크레딧 · 남은 크레딧 ${bal.toLocaleString()}${S.bal == null ? ` (입력 안 함 — ${S.plan} 한 달 ${c.monthly[S.plan]} + 오늘 무료 ${c.daily_free}로 계산)` : ""} →
+        ${need ? `<b>${needLo ? needLo + "~" : "최대 "}${need} 크레딧 모자라요</b> · 가장 싼 충전: ${plan.map(([cr, usd, k]) => `${cr.toLocaleString()} × ${k}`).join(" + ")} = $${sum} ≈ <b>${won(sum * S.fx)}</b> · 또는 하루 무료 ${c.daily_free} 크레딧으로 ${Math.ceil(need / c.daily_free)}일 나눠 만들기 (0원)` : "<b>지금 크레딧으로 충분해요 — 충전 필요 없음</b>"}</p>
+      <p class="hint ${can ? "" : "warn"}">${can ? `${S.plan} 요금제는 충전할 수 있어요.` : `⚠️ Google One 안내로는 <b>${S.plan} 요금제는 충전 구매가 안 돼요</b> (${P.topup_plans.join(" · ")} 만). Flow 도움말은 Plus 도 된다고 적혀 있어 서로 달라요 — 충전 화면에서 확인하세요. 무료 크레딧으로 며칠 나눠 만들거나 요금제를 바꾸는 방법이 있어요.`}
+        충전 크레딧은 ${esc(P.topup_valid)} 유효 · 하루 자동 충전 5회까지.</p>
+      <p><a class="btn" href="${esc(P.buy_url)}" target="_blank" rel="noopener">Google One 「AI 크레딧 받기」 열기 ↗</a> <small>— 결제는 직접 하세요. 프로그램은 충전 · 구독 · 업그레이드를 누르지 않아요.</small></p>`;
+  }
+  $("#fCost").innerHTML = `<h4>💳 예상 구글 Flow 크레딧 · 원화 <small>${e.scenes}장면 · ${e.seconds}초 · ${e.res} · 프롬프트당 결과 1개 기준</small></h4>${tabs}${set}${body}
+    <p class="hint">크레딧: 모든 계정 하루 ${c.daily_free} (안 쓰면 사라짐) · 한 달 추가 Plus ${c.monthly.Plus} · Pro ${c.monthly.Pro} · Ultra ${c.monthly.Ultra}. 결과를 2개씩 받으면 2배. 출처: ${esc(OPT.credit_source)} · ${esc(P.source)} — Flow · 결제 화면의 표시가 우선이에요.</p>`;
+  $("#fCost").querySelectorAll("[data-ct]").forEach((b) => b.onclick = () => { costTab = b.dataset.ct; renderCost(); });
+  $("#fCost").querySelectorAll("[data-p]").forEach((el) => el.onchange = () => {
+    const d = JSON.parse(localStorage.getItem(PKEY) || "{}");
+    d[el.dataset.p] = el.value;
+    if (el.dataset.p === "plan") delete d.fee;               // 요금제를 바꾸면 그 요금제 기본 요금으로
+    localStorage.setItem(PKEY, JSON.stringify(d)); renderCost();
+  });
 }
 
 function fNote() {

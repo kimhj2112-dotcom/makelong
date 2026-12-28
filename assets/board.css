@@ -169,3 +169,11 @@
 .cost h4 small { color: var(--sub); font-weight: 400; }
 .cost .stbl { margin-top: 6px; }
 .cost .stbl td:first-child { width: auto; color: var(--ink); font-weight: 600; }
+
+.cost .ctabs { display: flex; gap: 6px; margin: 6px 0; }
+.cost .ctabs button { border: 1px solid var(--line, #ccc); background: none; border-radius: 999px; padding: 4px 12px; cursor: pointer; font: inherit; }
+.cost .ctabs button[aria-selected="true"] { background: var(--ink, #222); color: var(--bg, #fff); }
+.cost .cset { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.cost .cset label { display: flex; flex-direction: column; }
+.cost .cset input, .cost .cset select { width: 120px; }
+.cost .hint.warn { color: #b45309; }

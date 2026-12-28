@@ -64,6 +64,47 @@ FLOW_CREDITS = {
 }
 SOURCE = "support.google.com/labs/answer/16526234 · 2026-12-28 확인"
 
+# 원화 환산 — 구독료 · 충전 가격 · 환율. 화면에서 바꿀 수 있고(그 PC 브라우저에 기억) 여기 값은 기본값.
+FLOW_PRICES = {
+    "plan": "Plus",                                        # 사용자 요금제 (기본)
+    "plan_krw": {"Plus": 7500, "Pro": 29000, "Ultra": 119000},  # 한국 월 요금 (부가세 포함 · 할인 전)
+    "usd_krw": 1340,                                       # 달러 → 원 (2026-12-23 종가 1,338.9원 기준 반올림)
+    "topup": [[2500, 25], [5000, 50], [20000, 200]],      # [크레딧, 달러] — 1크레딧 $0.01
+    "topup_plans": ["Pro", "Ultra"],                       # Google One 안내: Plus 는 충전 구매 불가 (Flow 안내는 Plus 도 된다고 적혀 서로 다름)
+    "topup_valid": "마지막 구매 후 12개월",
+    "buy_url": "https://one.google.com/ai/activity",       # 충전은 사용자가 직접 — 프로그램은 누르지 않는다
+    "source": "support.google.com/googleone/answer/17103110 · 요금은 국내 요금 기사 · 2026-12-28 확인",
+}
+
+
+def krw(credits, how, p=None):
+    """크레딧 → 원. how: plan(구독료를 한 달 크레딧으로 나눈 단가) · topup(충전 1크레딧 $0.01)."""
+    p = p or FLOW_PRICES
+    if how == "plan":
+        return round(credits * p["plan_krw"][p["plan"]] / FLOW_CREDITS["monthly"][p["plan"]])
+    usd = p["topup"][0][1] / p["topup"][0][0]
+    return round(credits * usd * p["usd_krw"])
+
+
+def packs(need, p=None):
+    """need 크레딧을 채우는 가장 싼 충전 묶음 [(크레딧, 달러, 개수)]."""
+    p = p or FLOW_PRICES
+    if need <= 0:
+        return []
+    out, left = [], need
+    for cr, usd in sorted(p["topup"], reverse=True):
+        n = left // cr
+        if n:
+            out.append((cr, usd, n)); left -= n * cr
+    if left > 0:
+        cr, usd = min(p["topup"])
+        for i, (c, u, n) in enumerate(out):
+            if c == cr:
+                out[i] = (c, u, n + 1); break
+        else:
+            out.append((cr, usd, 1))
+    return out
+
 
 def _clips(dur, cap):
     return max(1, math.ceil(float(dur) / cap - 1e-9))
@@ -93,6 +134,10 @@ def estimate_md(b):
              f"- 일반 영상 · Omni 1.2 Flash 만: {e['omni']} 크레딧",
              f"- 뮤직비디오 · Omni 1.2 Ingredients: 약 {e['mv']} 크레딧 (Omni Flash 1.2 초당 단가로 추정 · 공식 표에 따로 없음)",
              f"- 한 달 추가 크레딧: Plus {e['monthly']['Plus']} · Pro {e['monthly']['Pro']} · Ultra {e['monthly']['Ultra']} · 결과를 2개씩 받으면 2배"]
+    p = FLOW_PRICES
+    for k, label in (("veo", "Veo 3.1 Lite"), ("omni", "Omni 1.2 Flash")):
+        lines.append(f"- 원화 ({label} {e[k]} 크레딧): {p['plan']} 구독 단가로 약 {krw(e[k], 'plan'):,}원 · 충전으로 사면 약 {krw(e[k], 'topup'):,}원 (환율 {p['usd_krw']:,}원)")
+    lines.append(f"- 충전은 {' · '.join(p['topup_plans'])} 만 (Google One 안내) — 충전 · 구독 · 업그레이드는 하지 않는다")
     return "\n".join(lines)
 
 
