@@ -23,6 +23,7 @@
   POST /api/render   {"slug"}                                      준비된 영상을 이 PC에서 렌더
 
 장면 보드 (board.html · higsmake 와 같은 흐름 → 마지막 영상 제작은 구글 Flow · tools/board.py · tools/shotlist.py)
+  POST /api/job/cancel {id} — ⏹ 작업 취소 (에이전트 멈춤 · 렌더 끄기)
   GET  /api/boards · /api/board?slug= · /api/board/options · /api/shotlists · /api/shotlist?slug= · /api/shotlist/options
   POST /api/shotlist/new|add|save   샷리스트 (대본 전 인물 · 배경 · 소품)      POST /api/shotlist/fill {"slug"}  Claude 가 줄거리에서 채움
   POST /api/shotlist/images {"slug", "pins"?}   구글 Flow · Nano Banana 3 로 샷 참고 그림
@@ -86,6 +87,7 @@ MAX_FILE = 2 << 30  # 한 파일 2GB
 ROLES = {"auto": "자동 판단", "use": "영상에 직접 사용", "style": "스타일·템플릿 참고", "content": "내용 자료"}
 lock = threading.Lock()
 rendering = set()  # 이 서버가 지금 렌더 중인 작업 id
+procs = {}  # 작업 id → 렌더 프로세스 (취소 때 끈다)
 
 
 # ───────────── Paseo ─────────────
@@ -137,6 +139,39 @@ def jobs():
                 j["stale"] = j["agent_status"] not in ("running", "initializing", "unknown")
         out.append(j)
     return sorted(out, key=lambda j: j["created"], reverse=True)
+
+
+def canceled(job_id):
+    return (read_json(JOBS / f"{job_id}.json") or {}).get("status") == "canceled"
+
+
+def cancel_job(b):
+    """⏹ 작업 취소 — 에이전트는 Paseo 로 멈추고, 렌더는 프로세스를 끈다. 이 PC 안에서 하는 그림 만들기는 끝나도 결과를 버린다."""
+    jid = str(b.get("id") or "")
+    if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{4}", jid):
+        return 400, {"error": "잘못된 작업 id 입니다"}
+    j = read_json(JOBS / f"{jid}.json")
+    if not j:
+        return 404, {"error": "없는 작업입니다"}
+    if j.get("status") not in ACTIVE and not (j.get("status") == "ready" and j.get("auto")):
+        return 409, {"error": "이미 끝난 작업이에요"}
+    note = "⏹ 사용자가 취소했어요"
+    if j.get("agent_id"):
+        try:
+            paseo(["stop", j["agent_id"]], 30)
+            _agents["t"] = 0
+        except Exception as e:  # noqa: BLE001
+            note += f" (에이전트 멈추기 실패: {str(e)[:120]} — Paseo 앱에서 확인)"
+    pr = procs.get(jid)
+    if pr and pr.poll() is None:
+        pr.kill()
+    job = update(jid, status="canceled", note=note)
+    if j.get("kind") == "board-flowchat" and j.get("slug") and j.get("msg"):
+        try:
+            boardtool.update_chat(j["slug"], j["msg"], canceled=True)
+        except Exception:  # noqa: BLE001
+            pass  # 보드가 없어도 작업 취소는 된다
+    return 200, job
 
 
 def new_job(**kw):
@@ -693,11 +728,14 @@ def render(slug):
 
     def work():
         try:
-            r = subprocess.run([sys.executable, str(ROOT / "tools/render.py"), slug, "--job", job["id"]], capture_output=True,
-                               encoding="utf-8", errors="replace", cwd=ROOT, env={**os.environ, "PYTHONUTF8": "1"})
-            if r.returncode and (read_json(JOBS / f"{job['id']}.json") or {}).get("status") != "failed":
-                update(job["id"], status="failed", note=r.stderr[-400:])
+            pr = procs[job["id"]] = subprocess.Popen([sys.executable, str(ROOT / "tools/render.py"), slug, "--job", job["id"]],
+                                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
+                                                     cwd=ROOT, env={**os.environ, "PYTHONUTF8": "1"})
+            err = pr.communicate()[1] or ""
+            if pr.returncode and (read_json(JOBS / f"{job['id']}.json") or {}).get("status") not in ("failed", "canceled"):
+                update(job["id"], status="failed", note=err[-400:])
         finally:
+            procs.pop(job["id"], None)
             rendering.discard(job["id"])
 
     threading.Thread(target=work, daemon=True).start()
@@ -834,6 +872,11 @@ def board_chat(b):
     want = [k for k in (b.get("photos") or []) if k in boardtool.PHOTO_KINDS and photos.get(k)]
     if want and b.get("consent") is not True:
         return 400, {"error": "사진 속 인물이 본인이거나 사용 허락을 받았다는 확인에 체크해 주세요"}
+    with lock:  # 같은 글을 두 번 누르면 (더블 클릭 · Ctrl+Enter 두 번) 하나만
+        dup = [j for j in jobs() if j.get("kind") == "board-flowchat" and j.get("slug") == slug and j["status"] in ACTIVE and not j.get("stale")
+               and (next((m for m in boardtool.flow_of(bd)["chat"] if m.get("id") == j.get("msg")), {}).get("text") == text)]
+    if dup and not b.get("force"):
+        return 409, {"error": "같은 프롬프트가 이미 구글 Flow 에서 만들어지고 있어요", "job": dup[0]}
     msg = boardtool.chat_add(slug, "user", text, [photos[k]["file"] for k in want])
     files = "\n".join(f"- {boardtool.PHOTO_KINDS[k]}: `{(ROOT / photos[k]['file']).resolve().as_posix()}`" for k in want) or "- (없음 — 보드의 사진을 쓴다)"
     rep.update(MSG_ID=msg["id"], CHAT_TEXT=text.replace("\n", "\n> "), CHAT_FILES=files,
@@ -895,9 +938,11 @@ def board_bg(slug, kind, fn, done_msg):
     def work():
         try:
             fn(slug)
-            update(job["id"], status="done", note=done_msg)
+            if not canceled(job["id"]):
+                update(job["id"], status="done", note=done_msg)
         except Exception as e:  # noqa: BLE001
-            update(job["id"], status="failed", note=str(e)[-600:])
+            if not canceled(job["id"]):
+                update(job["id"], status="failed", note=str(e)[-600:])
         finally:
             rendering.discard(job["id"])
 
@@ -1186,6 +1231,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(*cast_delete(b))
         if self.path == "/api/make":
             return self.send_json(*prepare(b))
+        if self.path == "/api/job/cancel":
+            return self.send_json(*cancel_job(b))
         if self.path.startswith("/api/board/"):
             return self.send_json(*board_post(self.path, b))
         if self.path.startswith("/api/shotlist/"):

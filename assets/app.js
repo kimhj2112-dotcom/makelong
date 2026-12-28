@@ -513,7 +513,7 @@ function jobHtml(j) {
     : wait ? "준비 완료. 장면을 확인하고 영상 생성을 눌러 주세요" : j.status === "ready" ? "준비 완료. 곧 영상을 만들어요" : LABEL[j.status];
   const note = j.progress || (j.log || []).at(-1) || "";
   const btn = j.slug && (wait || (j.kind === "render" && bad))
-    ? `<span class="go" style="margin:0"><a class="btn" href="video.html?slug=${encodeURIComponent(j.slug)}">살펴보기</a><button class="btn primary" data-render="${esc(j.slug)}">영상 생성</button></span>` : "";
+    ? `<span class="go" style="margin:0"><a class="btn" href="video.html?slug=${encodeURIComponent(j.slug)}">살펴보기</a><button class="btn primary" data-render="${esc(j.slug)}">영상 생성</button></span>` : cancelBtn(j);
   return `<div class="job ${bad ? "failed" : wait ? "done" : "active"}"><span class="pulse"></span><div><div class="t">${esc(j.topic || (j.mode === "script" ? "내 대본으로 만드는 중" : "주제 자동 선정 중"))}${j.template ? `<a class="chip ok" href="${esc(j.template.url)}" target="_blank" rel="noopener">🎞️ 템플릿 · ${esc(j.template.kind_label)}</a>` : ""}${j.materials ? `<span class="chip ok">📎 자료 ${j.materials.files + j.materials.links}${j.materials.brief ? " · 요청" : ""}</span>` : ""}${j.presenter ? `<span class="chip ok">🎓 ${j.presenter.virtual ? "AI 강사" : "강사"}${j.presenter.name ? ` · ${esc(j.presenter.name)}` : ""}</span>` : ""}</div>
     <div class="s">${esc(sub)}${note ? ` · ${esc(note)}` : ""}</div><div class="steps-bar">${FLOW.slice(1).map((_, i) => `<i class="${i < at ? "on" : ""}"></i>`).join("")}</div></div>${btn}</div>`;
 }
@@ -539,6 +539,8 @@ async function loadJobs() {
 $("#jobs").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-render]");
   if (b) { b.disabled = true; await startRender(b.dataset.render); loadJobs(); }
+  const c = e.target.closest("[data-cancel]");
+  if (c && await cancelJob(c.dataset.cancel, c)) loadJobs();
 });
 
 async function loadVideos() {

@@ -186,7 +186,10 @@ function renderCost() {
   }
   $("#fCost").innerHTML = `<h4>💳 예상 구글 Flow 크레딧 · 원화 <small>${e.scenes}장면 · ${e.seconds}초 · ${e.res} · 프롬프트당 결과 1개 기준</small></h4>${tabs}${set}${body}
     <p class="hint">크레딧: 모든 계정 하루 ${c.daily_free} (안 쓰면 사라짐) · 한 달 추가 Plus ${c.monthly.Plus} · Pro ${c.monthly.Pro} · Ultra ${c.monthly.Ultra}. 결과를 2개씩 받으면 2배. 출처: ${esc(OPT.credit_source)} · ${esc(P.source)} — Flow · 결제 화면의 표시가 우선이에요.</p>`;
-  $("#fCost").querySelectorAll("[data-ct]").forEach((b) => b.onclick = () => { costTab = b.dataset.ct; renderCost(); });
+  $("#fCost").querySelectorAll("[data-ct]").forEach((b) => b.onclick = () => {
+    costTab = b.dataset.ct; renderCost();
+    if (costTab === "topup") window.open(P.buy_url, "_blank", "noopener"); // 충전 탭 = Google One 충전 화면도 새 탭으로
+  });
   $("#fCost").querySelectorAll("[data-p]").forEach((el) => el.onchange = () => {
     const d = JSON.parse(localStorage.getItem(PKEY) || "{}");
     d[el.dataset.p] = el.value;
@@ -240,7 +243,7 @@ function renderChat() {
     const files = (m.files || []).map((f) => isVid(f) ? `<video src="${f}" controls playsinline preload="metadata"></video>`
       : `<figure><img src="${f}" alt="">${m.role === "flow" ? `<div class="to">${Object.entries(OPT.photo_kinds).map(([k, l]) => `<button class="btn mini" data-to="${k}" data-file="${esc(f)}" title="이 그림을 ${l} 칸에">→ ${l.replace(" 사진", "")}</button>`).join("")}</div>` : ""}</figure>`).join("");
     const j = chatJobs.get(m.job);
-    const wait = m.role === "user" && !answered.has(m.id) ? `<small class="wait">${j && (j.status === "failed" || j.stale) ? "멈췄어요 — 진행 상황을 봐 주세요" : "구글 Flow 에서 만드는 중…"}</small>` : "";
+    const wait = m.role === "user" && !answered.has(m.id) ? `<small class="wait">${m.canceled || j?.status === "canceled" ? "⏹ 취소했어요" : j && (j.status === "failed" || j.stale) ? "멈췄어요 — 진행 상황을 봐 주세요" : "구글 Flow 에서 만드는 중…"}</small>` : "";
     return `<div class="msg ${m.role}"><div class="bubble">${esc(m.text)}${files ? `<div class="files">${files}</div>` : ""}${wait}</div><small>${esc((m.at || "").slice(5, 16).replace("T", " "))}</small></div>`;
   }).join("") || `<p class="hint">아직 대화가 없어요 — 얼굴 사진 · 일상 사진을 넣고(또는 「얼굴 사진 만들어 줘」라고 적고) 보내 보세요.</p>`;
   $("#chatLog").scrollTop = $("#chatLog").scrollHeight;
@@ -252,11 +255,14 @@ async function sendChat(e) {
   if (!text) return toast("프롬프트를 적어 주세요");
   if (!flowOk()) return toast("「구글 Flow 크레딧 사용을 허락합니다」에 체크해 주세요 (위 🎬 칸)");
   const photos = [...document.querySelectorAll("#chatPhotos [data-att]:checked")].map((c) => c.dataset.att);
+  if (sendChat.busy) return; // 보내는 중에 또 누르면 무시 (두 번 올라가지 않게)
+  sendChat.busy = true; $("#chatSend").disabled = true;
   try {
     await post("/api/board/chat", { slug: B.slug, text, kind: $("#chatKind").value, photos, consent: $("#chatConsent").checked });
     $("#chatText").value = ""; toast("보냈어요 — 구글 Flow 에서 만들면 여기에 답이 달려요");
     await openBoard(B.slug, false); loadJobs();
   } catch (err) { toast(err.message); }
+  finally { sendChat.busy = false; $("#chatSend").disabled = false; }
 }
 
 function chips(el, target) {
@@ -344,7 +350,7 @@ async function loadJobs() {
       const st = j.stale ? "stale" : j.status;
       const log = (j.log || []).slice(-1)[0] || "";
       return `<div class="job ${st}"><span class="pulse"></span><div><div class="t">${esc(j.kind.replace(/^board-|^shotlist-/, ""))} · ${LABEL[j.status] || j.status}${j.stale ? " (에이전트 멈춤)" : ""}</div>
-        <div class="s">${esc(log)}</div></div><small class="s">${esc((j.updated || j.created || "").slice(5, 16))}</small></div>`;
+        <div class="s">${esc(log)}</div></div><small class="s">${esc((j.updated || j.created || "").slice(5, 16))}</small>${cancelBtn(j)}</div>`;
     }).join("") || `<p class="hint">아직 작업이 없어요.</p>`;
     if (html !== lastJobs) {
       const wasActive = /class="job (queued|scripting|visuals|rendering)/.test(lastJobs);
@@ -356,6 +362,7 @@ async function loadJobs() {
 
 async function init() {
   OPT = await api("/api/board/options");
+  $("#topupLink").href = OPT.prices.buy_url;
   $("#bName").textContent = OPT.browser;
   $("#mvModel").textContent = OPT.mv_model;
   chips($("#fChips"), "#fPrompt"); chips($("#chatChips"), "#chatText");
@@ -424,6 +431,10 @@ async function init() {
   if (qs.get("slug")) await openBoard(qs.get("slug")).catch(() => tab(0));
   else if (latest && !qs.get("tab")) { await openBoard(latest, false).catch(() => {}); tab(STEP_TAB[B?.stage] || 2); }
   else { if (latest) await openBoard(latest, false).catch(() => {}); tab(qs.get("tab") || 0); }
+  $("#jobs").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-cancel]");
+    if (b && await cancelJob(b.dataset.cancel, b)) { lastJobs = ""; loadJobs(); }
+  });
   loadJobs(); setInterval(loadJobs, 5000);
 }
 init();

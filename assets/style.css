@@ -79,7 +79,9 @@ h1 .hl { background: linear-gradient(90deg, var(--accent), var(--yellow)); -webk
 .job { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); animation: rise .4s forwards; }
 .job .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 var(--accent); animation: ping 1.6s infinite; }
 .job.done .pulse { background: var(--ok); animation: none; }
-.job.failed .pulse, .job.stale .pulse { background: #888; animation: none; }
+.job.failed .pulse, .job.stale .pulse, .job.canceled .pulse { background: #888; animation: none; }
+.job:has(.cancel) { grid-template-columns: auto 1fr auto auto; }
+.job .btn.cancel { padding: 6px 12px; font-size: 13px; }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
 .job .t { font-weight: 700; }
 .job .s { font-size: 13px; color: var(--sub); }

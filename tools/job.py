@@ -56,7 +56,7 @@ def update(job_id, note=None, **kw):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("job_id")
-    ap.add_argument("--status", choices=STEPS + RENDER_STEPS + BOARD_STEPS + ["failed"])
+    ap.add_argument("--status", choices=STEPS + RENDER_STEPS + BOARD_STEPS + ["failed", "canceled"])
     ap.add_argument("--topic")
     ap.add_argument("--slug")
     ap.add_argument("--note")

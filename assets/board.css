@@ -12,6 +12,9 @@
 .tabs button { background: none; border: 0; color: var(--sub); padding: 10px 14px; border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 600; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--accent); }
 .tabs button:hover { color: var(--ink); }
+.tabs .tab-link { margin-left: auto; color: var(--accent); padding: 10px 14px; white-space: nowrap; font-weight: 600; text-decoration: none; border-bottom: 3px solid transparent; }
+.tabs .tab-link:hover { color: var(--ink); }
+.tabs .tab-link small { font-weight: 400; font-size: 11px; color: var(--sub); }
 
 .form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .form .full { grid-column: 1 / -1; }
