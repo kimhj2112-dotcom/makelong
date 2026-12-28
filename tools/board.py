@@ -497,7 +497,8 @@ def reply(slug, msg_id, text, files=()):
         raise ValueError(f"없는 채팅 메시지: {msg_id}")
     out = []
     folder = path_of(slug) / "flow" / "chat"
-    for i, src in enumerate(files, 1):
+    start = len(list(folder.glob(f"{msg_id}-*"))) if folder.is_dir() else 0  # 같은 메시지에 답을 여러 번 달아도 앞 파일을 덮지 않게
+    for i, src in enumerate(files, start + 1):
         src = Path(src)
         ext = src.suffix.lower()
         if ext not in IMAGE_EXT | VIDEO_EXT or not src.is_file():
