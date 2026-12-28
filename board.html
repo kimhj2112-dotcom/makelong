@@ -18,7 +18,7 @@
       <div>
         <h1 class="b-title">장면 보드 · 구글 Flow 영상 제작</h1>
         <p class="hint">higsmake 와 같은 순서 — <b>줄거리 → 📸 샷리스트 그림 → ✍️ Claude 대본 → 장면표 → 덩어리 모션(무료)</b> 까지 그대로 하고,
-          ④ <b>🎬 영상 제작</b> 아이콘 하나로 <span id="bName">브라우저</span>가 구글 Flow 에서 <b>Nano Banana 3 장면 이미지 → Veo 3.1(무료 몫) → 몫이 떨어지면 Omni 1.2 Flash</b> 로 만들어 이어 붙여요. 뮤직비디오는 <b>Omni 1.2 Ingredients</b>.</p>
+          ④ <b>🎬 영상 제작</b> 아이콘 하나로 <span id="bName">브라우저</span>가 구글 Flow 에서 <b>Nano Banana 3 장면 이미지 → Veo 3.1 Lite(클립당 10 크레딧) → 모자라면 Omni 1.2 Flash</b> 로 만들어 이어 붙여요. 뮤직비디오는 <b>Omni 1.2 Ingredients</b>.</p>
       </div>
       <label class="b-pick"><small>만든 보드</small><select id="pick" aria-label="만든 보드 열기"><option value="">+ 새 보드</option></select></label>
     </div>
@@ -49,6 +49,7 @@
         <button class="icon-btn alt" id="sImages" title="구글 Flow · Nano Banana 3 로 그림이 없는 샷을 만들어 넣어요 (Flow 크레딧)"><span class="ic" aria-hidden="true">🍌</span><b>Nano Banana 3로 그림</b><small>구글 Flow · 빈 샷만</small></button>
       </div>
       <label class="ok s-ok"><input type="checkbox" id="sOk"> 구글 Flow 크레딧 사용을 허락합니다 <small>(🍌 · 🎬 · 🎵 · 채팅 — 충전 · 구독 · 요금제 변경은 하지 않음)</small></label>
+      <p class="hint" id="sCost"></p>
       <p class="hint" id="sJob"></p>
       <div id="sItems"></div>
       <div class="actions">
@@ -130,13 +131,14 @@
 
       <!-- 일반 영상 -->
       <div class="final-go" data-show="film">
-        <button class="icon-btn big" id="btnFlow"><span class="ic" aria-hidden="true">🎬</span><b>영상 제작</b><small>구글 Flow · Nano Banana 3 → Veo 3.1 → Omni 1.2 Flash → final.mp4</small></button>
+        <button class="icon-btn big" id="btnFlow"><span class="ic" aria-hidden="true">🎬</span><b>영상 제작</b><small>구글 Flow · Nano Banana 3 → Veo 3.1 Lite → Omni 1.2 Flash → final.mp4</small></button>
         <div class="f-opts">
           <label><small>영상 모델 순서</small><select id="fModel" aria-label="영상 모델"></select></label>
-          <label class="ok"><input type="checkbox" class="flowOk"> 구글 Flow 크레딧 사용을 허락합니다 <small>(Veo 무료 몫 먼저 · 충전 · 구독은 안 함)</small></label>
+          <label class="ok"><input type="checkbox" class="flowOk"> 구글 Flow 크레딧 사용을 허락합니다 <small>(아래 예상 크레딧 · 충전 · 구독은 안 함)</small></label>
         </div>
         <p class="hint" id="fNote"></p>
       </div>
+      <div class="cost" id="fCost" aria-live="polite"></div>
 
       <!-- 뮤직비디오 -->
       <div data-show="mv">

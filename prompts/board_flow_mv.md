@@ -16,6 +16,8 @@
 
 {{FLOW}}
 
+{{ESTIMATE}}
+
 {{FLOW_BROWSER}}
 
 ## 순서

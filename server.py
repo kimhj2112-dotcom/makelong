@@ -735,7 +735,7 @@ def board_options():
     return {"video_models": boardtool.VIDEO_MODELS, "default_video_model": boardtool.DEFAULT_VIDEO_MODEL,
             "image_model": boardtool.IMAGE_MODEL, "mv_model": boardtool.MV_MODEL, "modes": boardtool.MODES,
             "resolutions": boardtool.RESOLUTIONS, "photo_kinds": boardtool.PHOTO_KINDS, "chat_examples": boardtool.CHAT_EXAMPLES,
-            "aspects": list(boardtool.ASPECTS), "stages": boardtool.STAGES, "browser": "ego 브라우저" if browser() == "ego" else "구글 크롬(Claude in Chrome)"}
+            "aspects": list(boardtool.ASPECTS), "stages": boardtool.STAGES, "credits": boardtool.FLOW_CREDITS, "credit_source": boardtool.SOURCE, "browser": "ego 브라우저" if browser() == "ego" else "구글 크롬(Claude in Chrome)"}
 
 
 def flow_browser(slug, folder):
@@ -789,7 +789,7 @@ def board_rep(slug):
     return bd, {"SLUG": slug, "TITLE": (bd.get("title") or slug).replace("`", ""), "ASPECT": bd.get("aspect", "16:9"),
                 "BOARD_DIR": boardtool.path_of(slug).resolve().as_posix(), "TABLE": boardtool.table_md(bd),
                 "IMAGE_MODEL": boardtool.IMAGE_MODEL, "MV_MODEL": boardtool.MV_MODEL, "RES": f["res"],
-                "SHOTLIST": shotlist_brief(bd), "FLOW": boardtool.flow_md(bd)}
+                "SHOTLIST": shotlist_brief(bd), "FLOW": boardtool.flow_md(bd), "ESTIMATE": boardtool.estimate_md(bd)}
 
 
 def board_launch(step, b):
@@ -919,7 +919,8 @@ def board_post(path, b):
         slug = b.get("slug") or ""
         boardtool.load(slug)  # 없는 보드면 ValueError
         if path == "/api/board/save":
-            return 200, boardtool.update(slug, b)
+            bd = boardtool.update(slug, b)
+            return 200, {**bd, "estimate": boardtool.estimate(bd)}
         if path == "/api/board/blockout":
             return 201, board_bg(slug, "board-blockout", boardtool.blockout, "덩어리 그림 완료")
         if path == "/api/board/animatic":
@@ -1099,7 +1100,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(200, board_options())
         if path == "/api/board":
             try:
-                return self.send_json(200, boardtool.load(q.get("slug", "")))
+                bd = boardtool.load(q.get("slug", ""))
+                return self.send_json(200, {**bd, "estimate": boardtool.estimate(bd)})
             except ValueError as e:
                 return self.send_json(404, {"error": str(e)})
         if path == "/api/shotlists":

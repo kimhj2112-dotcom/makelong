@@ -16,6 +16,9 @@
 
 {{FLOW}}
 
+{{ESTIMATE}}
+이 예상보다 크레딧이 1.5배 넘게 들기 시작하면(결과가 2개씩 나오는 설정 등) 설정을 「결과 1개」로 고치고, 그래도 넘으면 그 장면에서 멈추고 note 에 남긴다.
+
 덩어리 모션: `blockout/sceneN.png`(장면마다 덩어리 그림)와 `animatic.mp4` 는 **이미 이 PC 에서 무료로 만들어 두었다.** 장면의 구도 · 카메라 움직임 · 시간은 이것을 기준으로 한다 — 다시 만들지 않는다.
 
 {{FLOW_BROWSER}}
@@ -30,13 +33,13 @@
    b. 프롬프트(영어): `Keep the exact composition, camera angle and positions of the grey blockout reference. Photorealistic cinematic film still. <화면 칸을 영어로 자세히>. <카메라 구도를 영어로>. <공통 프롬프트가 있으면 영어로>. Same character face, hair and wardrobe as the character references. No text, no watermark.`
    c. 여러 장이 나오면 덩어리 구도와 가장 가까운 한 장을 고른다. 다시 만들지 않는다 → 내려받아 `board.py latest ... --stage image --scene N`.
    끝나면 `--note "① 장면 이미지 N/M"`.
-2. **장면 영상 — Veo 3.1 → Omni 1.2 Flash** (Flow 의 동영상 · 「프레임으로 영상(Frames to Video)」 처럼 시작 프레임을 넣는 모드 · 화질 {{RES}})
+2. **장면 영상 — Veo 3.1 Lite → Omni 1.2 Flash** (Flow 의 동영상 · 「프레임으로 영상(Frames to Video)」 처럼 시작 프레임을 넣는 모드 · 화질 {{RES}})
    장면마다 (1 → 끝), 이미 `scenes[i].video.file` 이 있으면 건너뛴다:
    a. 시작 프레임 = 1단계 장면 이미지. 길이는 장면 시간에 가장 가까운 값({{MIN_SEC}}~{{MAX_SEC}}초).
    b. 프롬프트(영어): `<그 장면에서 일어나는 움직임>. Camera: <animatic.mp4 의 그 장면 구간과 같은 카메라 움직임>. <소리 칸을 영어로 — 효과음·대사만, 배경음악은 빼고>. Keep the character, wardrobe and lighting of the start frame. No text.`
    c. 모델 고르기 — `{{VIDEO_MODEL_ID}}`:
-      - `veo31_then_omni`(기본): **Veo 3.1** 로 먼저 만든다 (무료로 쓸 수 있는 몫 · Fast 가 있으면 Fast). 「크레딧 부족」·「한도에 도달」·「오늘은 더 만들 수 없음」 같은 표시가 뜨거나 Veo 3.1 이 막히면, 결제 창은 닫고 그 장면부터 **Omni 1.2 Flash**(고품질)로 바꿔 끝까지 만든다. 바꾼 장면 번호를 job note 에 남긴다 (`--note "장면 4부터 Omni 1.2 Flash — Veo 3.1 몫 끝"`).
-      - `veo31`: Veo 3.1 만. 몫이 끝나면 거기서 멈춘다.
+      - `veo31_then_omni`(기본): **Veo 3.1 Lite** 로 먼저 만든다 (클립당 10 크레딧 · 4/6/8초 · 720p — Veo 3.1 Fast · Quality 는 2026-12-05 에 없어졌다). 「크레딧 부족」·「한도에 도달」·「오늘은 더 만들 수 없음」 같은 표시가 뜨거나 Veo 3.1 Lite 가 막히면, 결제 창은 닫고 그 장면부터 **Omni 1.2 Flash**(고품질 · 720p 초당 3 크레딧)로 바꿔 끝까지 만든다. 바꾼 장면 번호를 job note 에 남긴다 (`--note "장면 4부터 Omni 1.2 Flash — Veo 3.1 Lite 막힘"`).
+      - `veo31`: Veo 3.1 Lite 만. 몫이 끝나면 거기서 멈춘다.
       - `omni12_flash`: 처음부터 Omni 1.2 Flash.
       - Omni 1.2 Flash 도 막히면 거기서 멈춘다 (충전은 사용자가 직접).
    d. 나온 영상을 내려받아 `board.py latest ... --stage video --scene N` → `--note "장면 N · <모델> · <크레딧>"`.

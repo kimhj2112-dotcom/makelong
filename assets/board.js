@@ -132,6 +132,21 @@ function renderFlow() {
       <p class="hint">프레임(장면)마다 동작을 적으면 Flow 에서 프레임마다 저장한 뒤 <b>Animate</b> 를 눌러요. 동작을 비우면 「화면」 칸에서 뽑아요.</p>`;
   }
   renderChat();
+  renderCost();
+}
+
+function renderCost() {
+  const e = B.estimate; if (!e) { $("#fCost").innerHTML = ""; return; }
+  const c = OPT.credits, mv = FL().mode === "mv";
+  const rows = mv
+    ? [["🎵 뮤직비디오 · Omni 1.2 Ingredients", `약 ${e.mv}`, `${e.seconds}초 × 초당 ${c.omni_per_sec[e.res]} (Omni Flash 1.2 단가로 추정)`]]
+    : [["🍌 장면 이미지 · Nano Banana 3", "화면에서 확인", `${e.image.count}장 · 공식 단가 표에 없음`],
+       ["🎬 Veo 3.1 Lite 만", e.veo, `클립당 ${c.veo_lite_clip} · 8초까지 · 하루 무료 ${c.daily_free}이면 ${e.days_free_veo}일`],
+       ["🎬 Omni 1.2 Flash 만", e.omni, `${e.seconds}초 × 초당 ${c.omni_per_sec[e.res]} (${e.res})`],
+       ["🎬 기본 (Veo Lite → 모자라면 Omni)", `${e.veo}~${e.omni}`, "Veo Lite 로 다 되면 낮은 쪽"]];
+  $("#fCost").innerHTML = `<h4>💳 예상 구글 Flow 크레딧 <small>${e.scenes}장면 · ${e.seconds}초 · ${e.res} · 프롬프트당 결과 1개 기준</small></h4>
+    <table class="stbl"><tbody>${rows.map(([a, b, d]) => `<tr><td>${a}</td><td class="t"><b>${b}</b></td><td><small>${esc(d)}</small></td></tr>`).join("")}</tbody></table>
+    <p class="hint">크레딧: 모든 계정 하루 ${c.daily_free} (안 쓰면 사라짐) · 한 달 추가 Plus ${c.monthly.Plus} · Pro ${c.monthly.Pro} · Ultra ${c.monthly.Ultra}. 결과를 2개씩 받으면 2배. 단가 출처: ${esc(OPT.credit_source)} — Flow 화면의 표시가 우선이에요.</p>`;
 }
 
 function fNote() {

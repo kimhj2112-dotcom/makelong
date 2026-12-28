@@ -164,3 +164,8 @@
 .btn.mini { padding: 3px 10px; font-size: 12px; margin-left: 6px; }
 .btn.mini.up { cursor: pointer; }
 .board [hidden] { display: none !important; }
+.cost { margin: 10px 0 4px; }
+.cost h4 { margin: 0 0 4px; font-size: 15px; }
+.cost h4 small { color: var(--sub); font-weight: 400; }
+.cost .stbl { margin-top: 6px; }
+.cost .stbl td:first-child { width: auto; color: var(--ink); font-weight: 600; }

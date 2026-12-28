@@ -1,7 +1,7 @@
 """장면 보드 (makelong) — 줄거리 → 샷리스트 → 대본(장면 글) → 장면표(시간·화면·소리·카메라) → 덩어리 모션 → 🎬 영상 제작(구글 Flow).
 
 higsmake 의 장면 보드와 같은 흐름이고, 마지막 영상 제작만 힉스필드 대신 **구글 Flow**(labs.google/flow)를 브라우저로 쓴다:
-  일반 영상   Nano Banana 3 장면 이미지 → Veo 3.1 (무료 몫 먼저) → 몫이 떨어지면 Omni 1.2 Flash
+  일반 영상   Nano Banana 3 장면 이미지 → Veo 3.1 Lite (싼 것 먼저) → 크레딧이 모자라면 Omni 1.2 Flash
   뮤직비디오  Video → Omni 1.2 Ingredients · 얼굴 사진 + 전신 사진 · 720p · 프레임(장면)마다 동작(댄스) → 프레임 저장 → Animate
 
   python tools/board.py new --file scenes.txt [--seconds 60] [--aspect 16:9] [--title 제목] [--shotlist <샷리스트>]   장면표 → boards/<slug>/board.json
@@ -12,6 +12,7 @@ higsmake 의 장면 보드와 같은 흐름이고, 마지막 영상 제작만 �
   python tools/board.py blockout <slug> [--scenes 1,3]                 이 PC에서 덩어리 그림 PNG (무료)
   python tools/board.py animatic <slug> [--draft]                      덩어리 모션(애니매틱) animatic.mp4 (무료 · 이 PC)
   python tools/board.py join <slug>                                    장면 영상을 이어 붙여 final.mp4
+  python tools/board.py cost <slug>                                   예상 구글 Flow 크레딧
   python tools/board.py mode <slug> film|mv                           일반 영상 / 뮤직비디오
   python tools/board.py reply <slug> --msg m3 --text "..." [--file 결과.png]   Flow 뮤직 채팅에 결과를 단다 (에이전트용)
 
@@ -44,11 +45,57 @@ MAX_SCENES = 30
 # 뮤직비디오는 Video → Omni 1.2 Ingredients (얼굴 · 전신 사진 + 프레임별 동작 → Animate).
 IMAGE_MODEL = "Nano Banana 3"
 VIDEO_MODELS = [
-    {"id": "veo31_then_omni", "label": "Veo 3.1 → (몫이 떨어지면) Omni 1.2 Flash", "min": 4, "max": 8, "sound": True,
-     "note": "기본 · Veo 3.1 무료 몫을 먼저 쓰고, 몫이 떨어지면 Omni 1.2 Flash 고화질로 이어 만든다"},
-    {"id": "veo31", "label": "Veo 3.1 만", "min": 4, "max": 8, "sound": True, "note": "무료 몫이 떨어지면 거기서 멈춘다"},
-    {"id": "omni12_flash", "label": "Omni 1.2 Flash 만", "min": 4, "max": 10, "sound": True, "note": "처음부터 고화질"},
+    {"id": "veo31_then_omni", "label": "Veo 3.1 Lite → (크레딧이 모자라면) Omni 1.2 Flash", "min": 4, "max": 8, "sound": True,
+     "note": "기본 · 싼 Veo 3.1 Lite(클립당 10 크레딧)로 먼저 만들고, 막히면 Omni 1.2 Flash(초당 3 크레딧)로 이어 만든다"},
+    {"id": "veo31", "label": "Veo 3.1 Lite 만", "min": 4, "max": 8, "sound": True, "note": "크레딧이 떨어지면 거기서 멈춘다"},
+    {"id": "omni12_flash", "label": "Omni 1.2 Flash 만", "min": 4, "max": 10, "sound": True, "note": "처음부터 고화질 · 비쌈"},
 ]
+# 구글 Flow 크레딧 단가 — 공식 도움말 support.google.com/labs/answer/16526234 (2026-12-28 확인).
+# Veo 3.1 Fast · Quality 는 2026-12-05 에 없어졌다(남은 Veo 는 Lite). Nano Banana · Ingredients 는 공식 표에 없음 → 화면에서 확인.
+FLOW_CREDITS = {
+    "daily_free": 50,                       # 모든 계정 · 하루 50 (안 쓰면 사라짐)
+    "monthly": {"Plus": 200, "Pro": 1000, "Ultra": 10000},
+    "veo_lite_clip": 10,                    # Veo 3.1 Lite · 4/6/8초 · 720p · 클립당 (Ultra 5)
+    "veo_lite_max": 8,
+    "omni_per_sec": {"360p": 1, "720p": 3},  # Omni Flash 1.2 · 10초까지 초당 (11~15초는 유료 요금제만 · 초당 +2/+6)
+    "omni_max": 10,
+    "upscale_1080": 0,                      # 720p → 1080p 업스케일 10초까지 0 (유료 요금제)
+    "image": None,                          # Nano Banana 3 — 공식 표에 없음 (이미지는 따로 하루 한도)
+}
+SOURCE = "support.google.com/labs/answer/16526234 · 2026-12-28 확인"
+
+
+def _clips(dur, cap):
+    return max(1, math.ceil(float(dur) / cap - 1e-9))
+
+
+def estimate(b):
+    """보드 하나의 예상 Flow 크레딧. 한 프롬프트에 결과 1개(출력 수 1)를 기준으로 한다."""
+    c = FLOW_CREDITS
+    sc = b.get("scenes", [])
+    f = (b.get("flow") or {})
+    res = "720p" if f.get("res", "720p") != "360p" else "360p"
+    veo = sum(_clips(s["dur"], c["veo_lite_max"]) * c["veo_lite_clip"] for s in sc)
+    omni = sum(float(s["dur"]) * c["omni_per_sec"][res] for s in sc)  # 10초 넘는 장면은 10초 이하 클립 여러 개로 나눈다
+    out = {"scenes": len(sc), "seconds": sum(float(s["dur"]) for s in sc), "res": res,
+           "image": {"count": len(sc), "credits": None if c["image"] is None else c["image"] * len(sc)},
+           "veo": round(veo), "omni": round(omni), "mv": round(omni),
+           "daily_free": c["daily_free"], "monthly": c["monthly"], "source": SOURCE}
+    out["days_free_veo"] = math.ceil(out["veo"] / c["daily_free"]) if sc else 0
+    return out
+
+
+def estimate_md(b):
+    e = estimate(b)
+    lines = [f"예상 구글 Flow 크레딧 — {e['scenes']}장면 · {e['seconds']:g}초 · {e['res']} · 프롬프트당 결과 1개 기준 ({e['source']})",
+             f"- 장면 이미지 Nano Banana 3 × {e['image']['count']}장: " + ("공식 단가 없음 — Flow 화면의 크레딧 표시를 확인" if e['image']['credits'] is None else f"{e['image']['credits']}"),
+             f"- 일반 영상 · Veo 3.1 Lite 만: {e['veo']} 크레딧 (무료 하루 50 이면 {e['days_free_veo']}일)",
+             f"- 일반 영상 · Omni 1.2 Flash 만: {e['omni']} 크레딧",
+             f"- 뮤직비디오 · Omni 1.2 Ingredients: 약 {e['mv']} 크레딧 (Omni Flash 1.2 초당 단가로 추정 · 공식 표에 따로 없음)",
+             f"- 한 달 추가 크레딧: Plus {e['monthly']['Plus']} · Pro {e['monthly']['Pro']} · Ultra {e['monthly']['Ultra']} · 결과를 2개씩 받으면 2배"]
+    return "\n".join(lines)
+
+
 DEFAULT_VIDEO_MODEL = "veo31_then_omni"
 MV_MODEL = "Omni 1.2 Ingredients"
 MODES = {"film": "일반 영상", "mv": "뮤직비디오"}
@@ -616,6 +663,7 @@ if __name__ == "__main__":
     p = sub.add_parser("join"); p.add_argument("slug")
     p = sub.add_parser("animatic"); p.add_argument("slug"); p.add_argument("--draft", action="store_true")
     p = sub.add_parser("stage"); p.add_argument("slug"); p.add_argument("stage", choices=STAGES)
+    p = sub.add_parser("cost"); p.add_argument("slug")
     p = sub.add_parser("mode"); p.add_argument("slug"); p.add_argument("mode", choices=list(MODES))
     p = sub.add_parser("reply"); p.add_argument("slug"); p.add_argument("--msg", required=True); p.add_argument("--text", required=True)
     p.add_argument("--file", action="append", default=[])
@@ -628,7 +676,7 @@ if __name__ == "__main__":
             print(b["slug"]); print(table_md(b))
         elif a.cmd == "show":
             b = load(a.slug); print(f"{b['title']} · {b['aspect']} · {b['seconds']:g}초 · 단계 {b['stage']} · 영상 모델 {b['video_model']}")
-            print(table_md(b)); print(); print(flow_md(b))
+            print(table_md(b)); print(); print(flow_md(b)); print(); print(estimate_md(b))
         elif a.cmd == "set":
             p = {"n": a.scene, **{k: getattr(a, k) for k in ("text", "visual", "sound", "camera", "action", "start", "end") if getattr(a, k) is not None}}
             b = update(a.slug, {"scenes": [p]}); print(table_md(b))
@@ -643,6 +691,8 @@ if __name__ == "__main__":
             print(join(a.slug))
         elif a.cmd == "animatic":
             print(animatic(a.slug, a.draft))
+        elif a.cmd == "cost":
+            print(estimate_md(load(a.slug)))
         elif a.cmd == "mode":
             print(update(a.slug, {"flow": {"mode": a.mode}})["flow"]["mode"])
         elif a.cmd == "reply":

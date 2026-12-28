@@ -50,6 +50,8 @@ function renderShots() {
     return `<section class="s-group"><h3>${k.icon} ${k.label} <small>${its.length}</small></h3>${its.map(itemCard).join("")}</section>`;
   }).join("") || `<p class="hint">아직 비었어요 — 👤 인물 · 🏞 배경 · 🧸 소품 아이콘을 눌러 추가하거나, 줄거리를 적고 ✨ Claude로 채우기.</p>`;
   sState();
+  const empty = S.items.filter((it) => it.name || it.desc).reduce((a, it) => a + it.shots.filter((s) => !s.file).length, 0);
+  $("#sCost").textContent = empty ? `🍌 그림이 없는 샷 ${empty}개 → Nano Banana 3 로 ${empty}장 (구글 Flow 공식 단가 표에 이미지 크레딧이 없어요 — Flow 화면 표시를 확인 · 하루 무료 50 크레딧과 별도 한도)` : "";
 }
 
 function sState(msg) {

@@ -31,9 +31,10 @@
 ⓪ **줄거리 · 📸 샷리스트** — 줄거리를 적고 👤 인물(얼굴 · 정면 · 뒷면) · 🏞 배경 · 🧸 소품을 넣는다. ✨ Claude로 채우기(크레딧 안 씀), **🍌 Nano Banana 3로 그림**(구글 Flow · 빈 샷만 · 핀터레스트 참고 영상을 넣으면 자세 · 구도 · 빛만 참고).
 ① **✍️ Claude가 대본 쓰기** — 줄거리 + 샷리스트 → 장면 글 → 장면표 (길이 · 비율 · 일반 영상/뮤직비디오). 직접 써도 된다.
 ② 화면 고치기 (화면 · 소리 · 카메라 · **동작(뮤비)** · 장면별 **핀터레스트** 링크) → ③ **덩어리 모션** (이 PC · 무료).
-④ **🎬 영상 제작** — 브라우저(윈도우 ego · 리눅스 크롬 Claude in Chrome)가 구글 Flow(labs.google/flow)에서 **Nano Banana 3 장면 이미지 → Veo 3.1(무료 몫 먼저) → 몫이 떨어지면 Omni 1.2 Flash** 로 장면 영상을 만들고 `final.mp4` 로 이어 붙인다 (`prompts/board_flow.md`).
+④ **🎬 영상 제작** — 브라우저(윈도우 ego · 리눅스 크롬 Claude in Chrome)가 구글 Flow(labs.google/flow)에서 **Nano Banana 3 장면 이미지 → Veo 3.1 Lite(클립당 10 크레딧) → 모자라면 Omni 1.2 Flash(720p 초당 3 크레딧)** 로 장면 영상을 만들고 `final.mp4` 로 이어 붙인다 (`prompts/board_flow.md`).
    **🎵 뮤직비디오** — Video → **Omni 1.2 Ingredients** · 얼굴 사진 + 전신 사진 · 720p · 프레임(장면)마다 동작(댄스) → 프레임 저장 → **Animate** (`prompts/board_flow_mv.md`).
    **💬 Flow 뮤직 채팅** — 얼굴 · 일상 · 전신 사진을 넣고(또는 채팅으로 만들어 답 그림을 「→ 얼굴」로 칸에 넣고) 원하는 프롬프트를 보내면 Flow 가 이미지(Nano Banana 3) · 영상(Omni Ingredients)을 만들어 답으로 단다. 참고 프롬프트 칩(모든 샷 같은 시간대 · 같은 옷 유지 …)을 누르면 칸에 들어간다 (`prompts/board_flow_chat.md`).
+- **예상 크레딧**은 ④ 탭에 장면 수 · 길이로 계산해 보여 준다 (`python tools/board.py cost <slug>` · 단가는 `tools/board.py` 의 `FLOW_CREDITS`, 공식 도움말 기준 — Veo 3.1 Fast · Quality 는 2026-12-05 에 없어짐). 모든 계정 하루 무료 50 크레딧.
 - Flow 크레딧은 사용자 구글 계정 몫이다 — 「구글 Flow 크레딧 사용을 허락합니다」를 한 번 체크해야 시작하고, 에이전트는 충전 · 구독 · 요금제 변경을 하지 않는다. 메뉴 이름이 바뀌면 화면을 읽고 가장 가까운 것을 고른다.
 - 저장: `boards/<slug>/board.json` · `shotlists/<slug>/shotlist.json` 만 git 에 올라가고, 그림 · 영상 · 사진(`image/ video/ blockout/ flow/ ref/`)은 PC 에만.
 ```
