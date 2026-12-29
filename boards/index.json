@@ -3,10 +3,10 @@
     {
       "slug": "2026-12-28-snow-seoul-mv",
       "title": "Snow Seoul MV",
-      "stage": "done",
+      "stage": "flow",
       "scenes": 24,
       "seconds": 180.0,
-      "updated": "2026-12-29T08:09:18",
+      "updated": "2026-12-30T07:22:47",
       "thumb": "boards/2026-12-28-snow-seoul-mv/image/scene1.png",
       "aspect": "16:9",
       "mode": "film",
@@ -15,7 +15,7 @@
       "final": "boards/2026-12-28-snow-seoul-mv/final.mp4",
       "done": {
         "image": 24,
-        "video": 16
+        "video": 21
       }
     }
   ]

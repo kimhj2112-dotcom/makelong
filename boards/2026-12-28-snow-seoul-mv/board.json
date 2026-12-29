@@ -6,7 +6,7 @@
   "style": "시네마틱 실사, 겨울 서울 해질녘 블루아워, 차갑고 낮은 채도에 가로등·간판의 따뜻한 주황빛, 35mm 필름 질감, 얕은 심도",
   "seconds": 180.0,
   "source_text": "해질녘 눈 오기 전의 서울 도심. 빌딩 사이로 낮은 회색 하늘.\n텅 빈 보도에 찬바람이 불어 마른 잎이 굴러간다.\n멀리서 긴 머리의 여자가 걸어 들어온다. 뒷모습.\n찬바람에 머리를 흩날리며 걷는다.\n상심이 가득한 얼굴.\n그때 첫 눈송이가 내려앉는다.\n여자가 멈춰 서서 위를 올려다본다.\n이미 하늘 가득 눈송이.\n다시 걷는다. 눈 내리는 횡단보도.\n상점 유리창을 지나친다. 유리에 비친 그녀.\n또 바람이 분다. 머리카락이 얼굴을 가린다.\n멀리 거리 끝에 키 큰 장발의 남자가 서 있다.\n아련한 눈빛.\n눈보라가 지나가고 그는 사라진다.\n그녀의 눈에 눈물이 고인다.\n눈물이 떨어진다.\n눈 속에 홀로 선 그녀.\n다시 바람이 분다. 머리와 눈이 함께 휘날린다.\n그녀가 다시 걷기 시작한다.\n카메라가 그녀 뒤에서 떠오른다.\n가로등 높이를 지나 더 높이.\n점점 멀리서 그녀를 놓아 준다.\n눈 내리는 서울을 위에서 내려다본다.\n눈송이가 화면을 덮으며 끝.",
-  "stage": "done",
+  "stage": "flow",
   "image_model": "Nano Banana 3",
   "video_model": "veo31",
   "flow": {
@@ -109,8 +109,8 @@
       "mode": "film",
       "pc": "rea",
       "consent": false,
-      "last": "2026-12-29",
-      "last_job": "20261229-055711-e656"
+      "last": "2026-12-30",
+      "last_job": "20261230-070022-8ac9"
     }
   },
   "scenes": [
@@ -481,6 +481,11 @@
         "file": "boards/2026-12-28-snow-seoul-mv/image/scene17.png",
         "via": "flow:nano-banana-3",
         "at": "2026-12-29T07:09:23"
+      },
+      "video": {
+        "file": "boards/2026-12-28-snow-seoul-mv/video/scene17.mp4",
+        "via": "downloads:Woman_crying_in_snowy_street_9ee07c21.mp4",
+        "at": "2026-12-30T07:13:40"
       }
     },
     {
@@ -498,6 +503,11 @@
         "file": "boards/2026-12-28-snow-seoul-mv/image/scene18.png",
         "via": "flow:nano-banana-3",
         "at": "2026-12-29T07:12:35"
+      },
+      "video": {
+        "file": "boards/2026-12-28-snow-seoul-mv/video/scene18.mp4",
+        "via": "downloads:Woman_feeling_wind_on_street_f9b67121.mp4",
+        "at": "2026-12-30T07:16:06"
       }
     },
     {
@@ -515,6 +525,11 @@
         "file": "boards/2026-12-28-snow-seoul-mv/image/scene19.png",
         "via": "flow:nano-banana-3",
         "at": "2026-12-29T07:13:55"
+      },
+      "video": {
+        "file": "boards/2026-12-28-snow-seoul-mv/video/scene19.mp4",
+        "via": "downloads:Woman_walking_on_snowy_sidewalk_bf48b09d.mp4",
+        "at": "2026-12-30T07:18:25"
       }
     },
     {
@@ -532,6 +547,11 @@
         "file": "boards/2026-12-28-snow-seoul-mv/image/scene20.png",
         "via": "flow:nano-banana-3",
         "at": "2026-12-29T07:16:46"
+      },
+      "video": {
+        "file": "boards/2026-12-28-snow-seoul-mv/video/scene20.mp4",
+        "via": "downloads:Woman_walking_down_snowy_street_cb18b7d5.mp4",
+        "at": "2026-12-30T07:21:24"
       }
     },
     {
@@ -549,6 +569,11 @@
         "file": "boards/2026-12-28-snow-seoul-mv/image/scene21.png",
         "via": "flow:nano-banana-3",
         "at": "2026-12-29T07:19:36"
+      },
+      "video": {
+        "file": "boards/2026-12-28-snow-seoul-mv/video/scene21.mp4",
+        "via": "downloads:Woman_walking_on_snowy_street_b037a5c4.mp4",
+        "at": "2026-12-30T07:22:47"
       }
     },
     {
@@ -603,7 +628,7 @@
       }
     }
   ],
-  "updated": "2026-12-29T08:09:18",
+  "updated": "2026-12-30T07:22:47",
   "shotlist": "2026-12-28-snow-seoul-mv",
   "animatic": {
     "file": "boards/2026-12-28-snow-seoul-mv/animatic_draft.mp4",
