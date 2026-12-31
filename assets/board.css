@@ -182,3 +182,22 @@
 .cost .hint.warn { color: #b45309; }
 
 .daily .icon-btn.on { outline: 2px solid var(--ok, #22c55e); }
+
+/* ✨ 새 보드 — 대본부터 자동 준비 */
+.auto-box { margin: 4px 0 22px; padding: 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--accent); }
+.auto-box h2 { margin: 0 0 6px; font-size: 20px; }
+.auto-box textarea { width: 100%; margin: 8px 0 10px; }
+.auto-box .f-opts { margin-bottom: 8px; }
+
+/* ④ 영상 만들 앱 고르기 (myfolder 무료 크레딧 앱) */
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 0 0 8px; }
+.app { display: grid; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg2);
+  color: var(--ink); font: inherit; cursor: pointer; }
+.app:hover:not([disabled]) { border-color: var(--accent-2); }
+.app.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.app[disabled] { opacity: .5; cursor: not-allowed; }
+.app-name { font-weight: 700; }
+.app-name small, .app strong small { color: var(--sub); font-weight: 400; font-size: 12px; }
+.app strong { font-size: 20px; }
+.app-note { color: var(--sub); font-size: 12px; }
+#appGo .f-opts input[type=number] { width: 120px; }

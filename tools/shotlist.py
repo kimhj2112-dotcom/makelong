@@ -14,6 +14,7 @@
   python tools/shotlist.py shot <slug> --item c1 --shot face --prompt "..."   프롬프트를 직접 고치기
   python tools/shotlist.py place <slug> --item c1 --shot face --file 그림.png  참고 그림 넣기
   python tools/shotlist.py rm <slug> --item c1
+  python tools/shotlist.py meta <slug> [--title ..] [--style ..] [--story ..]   제목 · 공통 스타일 · 줄거리 바꾸기
 
 저장: shotlists/<slug>/shotlist.json (참고 그림은 shotlists/<slug>/ref/ — PC에만)
 """
@@ -287,6 +288,7 @@ if __name__ == "__main__":
     p = sub.add_parser("place"); p.add_argument("slug"); p.add_argument("--item", required=True); p.add_argument("--shot", required=True)
     p.add_argument("--file", required=True)
     p = sub.add_parser("rm"); p.add_argument("slug"); p.add_argument("--item", required=True)
+    p = sub.add_parser("meta"); p.add_argument("slug"); p.add_argument("--title"); p.add_argument("--style"); p.add_argument("--story")
     a = ap.parse_args()
     try:
         if a.cmd == "new":
@@ -308,6 +310,9 @@ if __name__ == "__main__":
             save(sl); print(f"{a.item}/{a.shot} 저장")
         elif a.cmd == "place":
             print(place(a.slug, a.item, a.shot, a.file, "cli"))
+        elif a.cmd == "meta":
+            sl = update(a.slug, {k: getattr(a, k) for k in ("title", "style", "story") if getattr(a, k) is not None})
+            print(f"{sl['slug']} · {sl.get('title', '')} · 스타일: {sl.get('style', '')}")
         elif a.cmd == "rm":
             remove(a.slug, a.item); print(f"{a.item} 지움")
     except ValueError as e:

@@ -28,6 +28,8 @@
 ## 🎬 장면 보드 · 구글 Flow 영상 제작 (board.html)
 위 메뉴 **🎬 장면 보드 · 구글 Flow**. higsmake 장면 보드와 같은 코드 흐름을 영상 제작 바로 전까지 그대로 쓰고, 마지막만 구글 Flow 로 만든다.
 
+**✨ 새 보드 — 대본부터 넣기**: 「만든 보드」에서 **+ 새 보드**를 고르면 ⓪ 탭 맨 위에 대본 칸이 뜬다. 대본(한 줄에 한 장면이어도, 이야기 글이어도)을 붙여 넣고 「이 대본으로 자동 준비」를 누르면 Claude 가 제목 · 공통 스타일 · 길이 · 화면 비율 · 일반 영상/뮤직비디오 · 샷리스트(인물 · 배경 · 소품) · 장면표를 골라 채우고 덩어리 그림 → 덩어리 모션까지 만든다 (크레딧 안 씀 · `prompts/board_auto.md`). 길이 · 비율 · 모드는 「자동」 대신 직접 정할 수도 있다. 끝나면 ③ 탭이 열린다.
+
 ⓪ **줄거리 · 📸 샷리스트** — 줄거리를 적고 👤 인물(얼굴 · 정면 · 뒷면) · 🏞 배경 · 🧸 소품을 넣는다. ✨ Claude로 채우기(크레딧 안 씀), **🍌 Nano Banana 3로 그림**(구글 Flow · 빈 샷만 · 핀터레스트 참고 영상을 넣으면 자세 · 구도 · 빛만 참고).
 ① **✍️ Claude가 대본 쓰기** — 줄거리 + 샷리스트 → 장면 글 → 장면표 (길이 · 비율 · 일반 영상/뮤직비디오). 직접 써도 된다.
 ② 화면 고치기 (화면 · 소리 · 카메라 · **동작(뮤비)** · 장면별 **핀터레스트** 링크) → ③ **덩어리 모션** (이 PC · 무료).
@@ -36,7 +38,8 @@
    **💬 Flow 뮤직 채팅** — 얼굴 · 일상 · 전신 사진을 넣고(또는 채팅으로 만들어 답 그림을 「→ 얼굴」로 칸에 넣고) 원하는 프롬프트를 보내면 Flow 가 이미지(Nano Banana 3) · 영상(Omni Ingredients)을 만들어 답으로 단다. 참고 프롬프트 칩(모든 샷 같은 시간대 · 같은 옷 유지 …)을 누르면 칸에 들어간다 (`prompts/board_flow_chat.md`).
 - **예상 크레딧**은 ④ 탭에 장면 수 · 길이로 계산해 보여 준다 (`python tools/board.py cost <slug>` · 단가는 `tools/board.py` 의 `FLOW_CREDITS`, 공식 도움말 기준 — Veo 3.1 Fast · Quality 는 2026-12-05 에 없어짐). 모든 계정 하루 무료 50 크레딧.
 - **원화 · 크레딧 충전** — ④ 탭의 「💳 예상 비용」은 크레딧마다 원화를 두 가지로 보여 준다: 내 요금제 구독 단가(예: Plus 월 7,500원 ÷ 200 = 1크레딧 37.5원)와 충전 단가($25 / 2,500 크레딧 × 환율). 「➕ 크레딧 충전」 탭은 충전 묶음(2,500 · 5,000 · 20,000)의 원화, 남은 크레딧으로 모자라는 양과 가장 싼 충전, 무료로 며칠 걸리는지를 보여 준다. 요금제 · 월 요금 · 환율 · 남은 크레딧은 화면에서 바꾸고 그 브라우저에 기억한다 (기본값은 `tools/board.py` 의 `FLOW_PRICES`). Google One 안내로는 Plus 는 충전 구매가 안 된다 (Pro · Ultra 만). 충전은 사용자가 Google One 에서 직접 — 프로그램은 충전 · 구독 · 업그레이드를 누르지 않는다.
-- **🆓 날마다 무료 크레딧으로 만들기** — ④ 탭의 아이콘. 켜면 아직 영상이 없는 장면을 앞에서부터 하루 50 크레딧(무료 몫) 안에서 골라 오늘 바로 만들고, 다음 날부터는 이 PC 의 서버가 날마다 9시 넘어 다음 장면을 이어 만든다 (`flow.daily` · 켠 PC 에서만). 일반 영상은 Veo 3.1 Lite 만(장면 5개쯤/일), 뮤직비디오는 Omni 1.2 Ingredients(720p 약 16초/일). 크레딧이 모자라면 충전하지 않고 그날은 멈추고, 다 되면 이어 붙인 뒤 저절로 꺼진다. 확인: `python tools/board.py daily <slug>`.
+- **영상 만들 앱 고르기** — ④ 탭 맨 위. myfolder 대시보드 「내 무료 크레딧」과 같은 앱(구글 Flow · Dreamina · Leonardo AI · Muse Video 2)을 카드로 보여 준다: 남은 크레딧(makelong 작업 기록 + myfolder `my-app/credit-checks.json` 의 직접 확인 값 중 최근 것), 하루 무료 몫, 이 보드에 드는 크레딧, 무료로 며칠. Flow 가 아닌 앱을 고르면 「지금 만들기 · 앱」 칸이 나온다 — 가진 크레딧으로 만들고, 모자라면 원화로 얼마인지(요금제 월 요금 ÷ 한 달 크레딧을 넣으면) 보여 준다 (`prompts/board_app.md` · `prompts/app_browser.md`). Dreamina · Leonardo 는 영상 한 편 단가가 공식 표에 없어 추정값(클립당 40 · 50)으로 시작하고, 에이전트가 생성 버튼의 값을 `board.py appcost` 로 남기면 그 보드부터 그 값을 쓴다 (화면에서 고쳐도 됨). 에이전트가 읽은 잔액은 `board.py balance` 로 myfolder 대시보드에도 남는다. Muse 는 무료 분량이 확인되지 않아 아직 못 고른다. 앱 목록 · 단가는 `tools/board.py` 의 `VIDEO_APPS`.
+- **🆓 날마다 무료 크레딧으로 만들기** — 고른 앱의 하루 무료 몫으로 (Flow 50 · Dreamina 120 · Leonardo 150 토큰), 시작 시각을 고를 수 있다 (무료 크레딧이 채워진 뒤). — ④ 탭의 아이콘. 켜면 아직 영상이 없는 장면을 앞에서부터 하루 50 크레딧(무료 몫) 안에서 골라 오늘 바로 만들고, 다음 날부터는 이 PC 의 서버가 날마다 9시 넘어 다음 장면을 이어 만든다 (`flow.daily` · 켠 PC 에서만). 일반 영상은 Veo 3.1 Lite 만(장면 5개쯤/일), 뮤직비디오는 Omni 1.2 Ingredients(720p 약 16초/일). 크레딧이 모자라면 충전하지 않고 그날은 멈추고, 다 되면 이어 붙인 뒤 저절로 꺼진다. 확인: `python tools/board.py daily <slug>`.
 - Flow 크레딧은 사용자 구글 계정 몫이다 — 「구글 Flow 크레딧 사용을 허락합니다」를 한 번 체크해야 시작하고, 에이전트는 충전 · 구독 · 요금제 변경을 하지 않는다. 메뉴 이름이 바뀌면 화면을 읽고 가장 가까운 것을 고른다.
 - 저장: `boards/<slug>/board.json` · `shotlists/<slug>/shotlist.json` 만 git 에 올라가고, 그림 · 영상 · 사진(`image/ video/ blockout/ flow/ ref/`)은 PC 에만.
 ```
@@ -46,6 +49,11 @@ python tools/board.py latest <slug> --stage video --scene 2   # 내려받기 폴
 python tools/board.py song <slug> --file "노래.mp3"   # 완성 영상에 깔 노래 (드라이브 music 폴더)
 python tools/board.py join <slug>              # final.mp4 · 노래를 정했으면 final_mv.mp4
 ```
+
+## 작업 과정 설명 · MotionZip 링크
+- **작업 과정 설명** — 만드는 동안 진행 카드에 단계마다 무엇을 · 어떻게 · 왜 하는지가 나온다 (`assets/how.js`). 에이전트가 `tools/job.py <id> --explain "…"` 으로 쓴 설명이 단계별로 쌓이고, 완성 뒤에는 영상 페이지의 「제작 기록」에 남는다.
+- **MotionZip에서 고르기** — 모션그래픽 칸의 첫 카드. 누르면 MotionZip(8765)이 선택 모드로 열리고, 「이걸로 선택」을 누르면 링크가 돌아온다. 링크를 직접 붙여넣어도 된다. 에이전트가 `prompts/prepare.md` 의 Z 단계대로 분석해 `variant.motion_custom`(배경 색 · 글자 등장 · 전환 · 배경 움직임)에 넣는다.
+- **🤖 MotionZip 자동 선정** — makeshort 처럼 에이전트가 MotionZip 목록 전체를 읽고 기준 하나와 장면별 모션을 고른다 (Z-0 단계 · `tools/motionzip.py pick`). 최근 영상 5편에 쓴 것은 피하고, 고른 것은 진행 카드에 링크로 나온다.
 
 ## 필요한 것
 Python 3.12 (`pip install pillow numpy edge-tts imageio-ffmpeg`), Paseo CLI, ego 브라우저(제미나이 로그인), 환경변수 `GEMINI_API_KEY`, (선택) `PEXELS_API_KEY` — 없으면 ego 브라우저로 Pexels 영상을 받는다 ([무료 발급](https://www.pexels.com/api/) 후 `setx PEXELS_API_KEY "키"`). 일레븐랩스 목소리는 `ELEVENLABS_API_KEY` (선택).

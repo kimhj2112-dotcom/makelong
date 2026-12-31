@@ -3,6 +3,7 @@ let B = null;          // 지금 보드 (board.json)
 let OPT = null;        // /api/board/options
 let dirty = false;     // ② 에서 고친 뒤 저장 안 함
 let scriptJob = "";    // ✍️ 대본 쓰기 작업
+let autoJob = "";      // ✨ 새 보드 자동 준비 작업 (대본 → 샷리스트 · 장면표 → 덩어리 모션)
 const STEP_TAB = { table: 1, edit: 2, motion: 3, flow: 4, done: 4 };
 const qs = new URLSearchParams(location.search);
 Object.assign(LABEL, { visuals: "구글 Flow 작업 중", scripting: "Claude 가 쓰는 중" });
@@ -39,6 +40,7 @@ function tableHTML(b) {
 }
 
 function render() {
+  $("#autoBox").hidden = !!B;
   if (!B) { $("#table1").innerHTML = ""; $("#act1").hidden = true; return; }
   $("#table1").innerHTML = tableHTML(B);
   $("#act1").hidden = false;
@@ -115,6 +117,9 @@ function renderFlow() {
   const f = FL();
   document.querySelectorAll(".tab[data-panel='4'] .modes [data-mode]").forEach((b) => b.setAttribute("aria-selected", b.dataset.mode === f.mode));
   document.querySelectorAll("[data-show]").forEach((el) => (el.hidden = el.dataset.show !== f.mode));
+  if (APP() !== "flow") document.querySelectorAll("[data-flow-only]").forEach((el) => (el.hidden = true));
+  else document.querySelectorAll("[data-flow-only]:not([data-show])").forEach((el) => (el.hidden = false));
+  renderApps();
   $("#fRes").innerHTML = OPT.resolutions.map((r) => `<option>${r}</option>`).join(""); $("#fRes").value = f.res;
   if (document.activeElement !== $("#fPrompt")) $("#fPrompt").value = f.prompt || "";
   if (document.activeElement !== $("#fPins")) $("#fPins").value = (f.pins || []).join("\n");
@@ -136,31 +141,120 @@ function renderFlow() {
   renderCost();
 }
 
-// 🆓 날마다 무료 크레딧으로 만들기 — 하루 50 크레딧 몫씩, 이 PC 의 서버가 날마다 이어서
+// 🆓 날마다 무료 크레딧으로 만들기 — 고른 앱의 하루 무료 몫씩, 이 PC 의 서버가 정한 시각에 날마다 이어서
+const APP = () => (B && B.estimate && B.estimate.app) || B?.video_app || "flow";
+const appOkKey = (a) => a === "flow" ? okKey() : `makelong.appOk.${B.slug}.${a}`;
+function appOk(a) { return a === "flow" ? flowOk() : !!$("#appOk")?.checked; }
+
 function renderDaily() {
   const e = B.estimate; if (!e || !e.daily) { $("#fDaily").innerHTML = ""; return; }
-  const m = FL().mode, p = e.daily[m], d = e.daily_set || {}, on = !!d.on && d.mode === m;
-  const rng = p.scenes.length ? `장면 ${p.scenes[0]}${p.scenes.length > 1 ? "–" + p.scenes.at(-1) : ""} (${p.credits} 크레딧)` : "없음";
-  const what = m === "mv" ? "뮤직비디오 (Omni 1.2 Ingredients)" : "일반 영상 (Veo 3.1 Lite 만)";
+  const app = APP(), A = e.apps?.[app] || {}, flow = app === "flow";
+  const m = flow ? FL().mode : "film";
+  const p = flow ? e.daily[m] : A.plan;
+  if (!p) { $("#fDaily").innerHTML = ""; return; }
+  const unit = flow ? "크레딧" : A.unit, d = e.daily_set || {};
+  const on = !!d.on && d.mode === m && (d.app || "flow") === app;
+  const other = d.on && (d.app || "flow") !== app ? OPT.video_apps[d.app || "flow"]?.name : "";
+  const rng = p.scenes.length ? `장면 ${p.scenes[0]}${p.scenes.length > 1 ? "–" + p.scenes.at(-1) : ""} (${p.credits} ${unit})` : "없음";
+  const what = flow ? (m === "mv" ? "구글 Flow · 뮤직비디오 (Omni 1.2 Ingredients)" : "구글 Flow · 일반 영상 (Veo 3.1 Lite 만)") : `${A.name} · ${A.model}`;
+  const hour = d.hour ?? 9;
   const state = !p.todo ? "✅ 모든 장면에 영상이 있어요"
-    : on ? `🟢 켜짐 · 날마다 ${d.hour ?? 9}시 넘어서 이 PC 가 이어서 만들어요${d.last ? ` · 마지막 ${esc(d.last)}` : ""} · 다음 몫 ${rng}`
-    : `다음 몫 ${rng}`;
+    : on ? `🟢 켜짐 · 날마다 ${hour}시에 무료 크레딧이 채워지면 이 PC 가 이어서 만들어요${d.last ? ` · 마지막 ${esc(d.last)}` : ""} · 다음 몫 ${rng}`
+    : `다음 몫 ${rng}${p.scenes.length ? "" : ` — 한 장면 값이 하루 무료(${p.budget})보다 커요`}`;
   $("#fDaily").innerHTML = `<div class="final-go">
-      <button class="icon-btn big ${on ? "on" : ""}" id="btnDaily"><span class="ic" aria-hidden="true">🆓</span><b>${on ? "날마다 무료로 만드는 중 — 끄기" : "날마다 무료 크레딧으로 만들기"}</b>
-        <small>${what} · 하루 ${p.budget} 크레딧 · 남은 ${p.todo}/${p.total}장면 · 약 ${p.days}일 · 0원</small></button>
-      <p class="hint">${state}. 켜면 오늘 몫을 바로 시작하고, 다음 날부터는 서버가 날마다 다음 장면을 이어 만들어요 (이 PC 와 서버가 켜져 있어야 해요). 다 되면 이어 붙여 final.mp4 를 만들고 저절로 꺼져요. 크레딧이 모자라면 충전하지 않고 그날은 멈춰요.</p></div>`;
+      <button class="icon-btn big ${on ? "on" : ""}" id="btnDaily" ${p.todo ? "" : "disabled"}><span class="ic" aria-hidden="true">🆓</span><b>${on ? "무료 크레딧으로 자동 제작 중 — 끄기" : "무료 크레딧이 채워지면 자동 제작"}</b>
+        <small>${esc(what)} · 하루 ${p.budget} ${unit} · 남은 ${p.todo}/${p.total}장면 · 약 ${p.days}일 · 0원</small></button>
+      <label class="f-opts"><span><small>날마다 시작 시각</small><br><select id="dHour" aria-label="날마다 시작 시각">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === hour ? "selected" : ""}>${h}시</option>`).join("")}</select></span></label>
+      <p class="hint">${state}. 켜면 오늘 몫을 바로 시작하고, 다음 날부터는 정한 시각(무료 크레딧이 다시 채워진 뒤)에 서버가 다음 장면을 이어 만들어요 (이 PC 와 서버가 켜져 있어야 해요). 다 되면 이어 붙여 final.mp4 를 만들고 저절로 꺼져요. 크레딧이 모자라면 충전하지 않고 그날은 멈춰요.${other ? ` <b>지금은 ${esc(other)} 로 켜져 있어요 — 켜면 이 앱으로 바뀌어요.</b>` : ""}</p></div>`;
+  $("#dHour").onchange = async () => { if (on) { await post("/api/board/daily", { slug: B.slug, on: true, mode: m, app, hour: +$("#dHour").value, confirm: true, consent: m === "mv" ? $("#mvConsent").checked : undefined }).catch((err) => toast(err.message)); openBoard(B.slug, false); } };
   $("#btnDaily").onclick = async (ev) => {
     ripple(ev);
-    if (on) { await post("/api/board/daily", { slug: B.slug, on: false }); toast("날마다 무료 만들기를 껐어요"); return openBoard(B.slug, false); }
-    if (!flowOk()) return toast("「구글 Flow 크레딧 사용을 허락합니다」에 체크해 주세요");
+    if (on) { await post("/api/board/daily", { slug: B.slug, on: false }); toast("무료 크레딧 자동 제작을 껐어요"); return openBoard(B.slug, false); }
+    if (!appOk(app)) return toast(`「${flow ? "구글 Flow" : A.name} 크레딧 사용을 허락합니다」에 체크해 주세요`);
     if (m === "mv" && !$("#mvConsent").checked) return toast("뮤직비디오는 「사진 속 인물이 본인이거나 사용 허락을 받았어요」에 체크해 주세요");
     if (dirty) await save();
     if (m === "mv") await saveFrames();
     try {
-      const r = await post("/api/board/daily", { slug: B.slug, on: true, mode: m, confirm: true, consent: m === "mv" ? $("#mvConsent").checked : undefined });
+      const r = await post("/api/board/daily", { slug: B.slug, on: true, mode: m, app, hour: +$("#dHour").value, confirm: true, consent: m === "mv" ? $("#mvConsent").checked : undefined });
       toast(r.job ? `🆓 오늘 몫(${rng})을 시작했어요 — 내일부터 날마다 이어서` : `🆓 켰어요 — ${r.note || "내일부터 이어서"}`);
       await openBoard(B.slug, false); loadJobs();
     } catch (err) { toast(err.message); }
+  };
+}
+
+// 앱 고르기 — 잔액 · 하루 무료 · 이 보드 크레딧 · 며칠
+const APKEY = "ml-app-price";  // {app: {fee: 월 요금(원), credits: 한 달 크레딧}} — 이 PC 브라우저에 기억
+const appPrice = (a) => (JSON.parse(localStorage.getItem(APKEY) || "{}")[a] || {});
+function perCredit(a) {
+  if (a === "flow") { const S = priceSet(); return { plan: S.fee / OPT.credits.monthly[S.plan], label: `${S.plan} 구독 단가` }; }
+  const p = appPrice(a); return +p.fee > 0 && +p.credits > 0 ? { plan: p.fee / p.credits, label: "입력한 요금제 단가" } : null;
+}
+const when = (at) => at ? String(at).slice(5, 16).replace("T", " ") : "";
+
+function renderApps() {
+  const e = B.estimate; if (!e || !e.apps) { $("#fApps").innerHTML = ""; $("#appGo").innerHTML = ""; return; }
+  const cur = APP(), bal = B.balances || {};
+  $("#fApps").innerHTML = Object.keys(OPT.video_apps).map((id) => {
+    const A = e.apps[id], b = bal[id], ready = A.ready && A.daily_free;
+    const cost = A.total == null ? "단가 확인 필요" : `이 보드 ${A.total.toLocaleString()} ${A.unit}${A.rest !== A.total ? ` (남은 ${A.rest.toLocaleString()})` : ""}`;
+    const days = A.plan ? (A.plan.todo ? `무료로 약 ${A.plan.days}일` : "✅ 다 만듦") : "";
+    const how = A.id === "flow" ? "공식" : A.measured ? "잰 값" : "추정";
+    return `<button type="button" role="radio" class="app ${id === cur ? "on" : ""}" data-app="${id}" aria-checked="${id === cur}" ${ready ? "" : "disabled"} title="${esc(A.note)}">
+      <span class="app-name">${esc(A.name)} <small>${esc(A.model)}</small></span>
+      <strong>${b ? `${Number(b.value).toLocaleString()} <small>${esc(A.unit)} 남음</small>` : `<small>잔액 기록 없음</small>`}</strong>
+      <span class="app-note">${A.daily_free ? `하루 무료 ${A.daily_free}` : "무료 분량 확인 안 됨"}${b ? ` · ${esc(when(b.at))} ${esc(b.from)}` : ""}</span>
+      <span class="app-note">${cost}${A.clip_cost ? ` · 클립당 ${A.clip_cost} (${how})` : ""}${days ? ` · ${days}` : ""}</span></button>`;
+  }).join("");
+  $("#fApps").onclick = async (ev) => {
+    const btn = ev.target.closest("[data-app]"); if (!btn || btn.disabled || btn.dataset.app === cur) return;
+    try { B = await post("/api/board/save", { slug: B.slug, video_app: btn.dataset.app }); renderFlow(); toast(`${OPT.video_apps[btn.dataset.app].name} 로 만들어요`); }
+    catch (err) { toast(err.message); }
+  };
+  renderAppGo();
+}
+
+// 고른 앱으로 지금 만들기 — 가진 크레딧으로 · 모자라면 원화로 얼마인지
+function renderAppGo() {
+  const e = B.estimate, app = APP(), A = e.apps[app], b = (B.balances || {})[app];
+  const rest = A.rest ?? 0, have = b ? Number(b.value) : null, unit = A.unit;
+  const need = have == null ? null : Math.max(0, rest - have);
+  const pc = perCredit(app);
+  const money = (n) => pc ? `약 <b>${won(n * pc.plan)}</b> <small>(${pc.label} 1${unit} ${pc.plan.toFixed(1)}원)</small>` : `<small>요금제 단가를 넣으면 원화로 보여 드려요</small>`;
+  const price = !rest ? "✅ 남은 장면이 없어요"
+    : have == null ? `남은 장면 ${rest.toLocaleString()} ${unit} · 잔액 기록이 없어요 — 시작하면 앱 화면에서 읽어 기록해요 · 유료로 치면 ${money(rest)}`
+    : need ? `남은 장면 ${rest.toLocaleString()} ${unit} · 잔액 ${have.toLocaleString()} → <b>${need.toLocaleString()} ${unit} 모자라요</b> · 가진 만큼 만들고 멈춰요 · 모자란 몫을 사면 ${money(need)} · 또는 하루 무료로 약 ${A.plan?.days ?? "?"}일 (0원)`
+    : `남은 장면 ${rest.toLocaleString()} ${unit} · 잔액 ${have.toLocaleString()} 안에서 <b>다 돼요 (추가 0원)</b> · 이미 낸 요금제 몫으로 치면 ${money(rest)}`;
+  if (app === "flow") { $("#appGo").innerHTML = `<p class="hint">💰 지금 전부 만들기: ${price} — 아래 🎬 영상 제작 · 💳 예상 비용에서 자세히.</p>`; return; }
+  const p = appPrice(app);
+  $("#appGo").innerHTML = `<div class="final-go">
+      <button class="icon-btn big" id="btnApp"><span class="ic" aria-hidden="true">🎬</span><b>지금 만들기 · ${esc(A.name)}</b><small>${esc(A.model)} · 장면 이미지(있으면) → 영상 · 가진 크레딧으로 · 다 되면 final.mp4</small></button>
+      <div class="f-opts">
+        <label class="ok"><input type="checkbox" id="appOk" ${localStorage.getItem(appOkKey(app)) === "1" ? "checked" : ""}> ${esc(A.name)} 크레딧 사용을 허락합니다 <small>(구매 · 충전 · 구독은 안 함)</small></label>
+        <label><small>클립당 ${esc(unit)} (${A.measured ? "잰 값" : "추정"})</small><input type="number" min="1" step="1" id="appClip" value="${A.clip_cost}"></label>
+        <label><small>요금제 월 요금 (원)</small><input type="number" min="0" step="100" data-ap="fee" value="${p.fee ?? ""}" placeholder="앱 요금표 보고"></label>
+        <label><small>한 달 ${esc(unit)}</small><input type="number" min="0" step="1" data-ap="credits" value="${p.credits ?? ""}" placeholder="예: 3000"></label>
+      </div>
+      <p class="hint">💰 ${price}</p>
+      <p class="hint">${esc(A.note)} · <a href="${esc(A.url)}" target="_blank" rel="noopener">${esc(A.name)} 열기 ↗</a>${A.buy_url ? ` · <a href="${esc(A.buy_url)}" target="_blank" rel="noopener">요금표 ↗</a> <small>(결제는 직접 — 프로그램은 구매 · 충전 · 구독을 누르지 않아요)</small>` : ""}</p></div>`;
+  $("#appOk").onchange = () => $("#appOk").checked ? localStorage.setItem(appOkKey(app), "1") : localStorage.removeItem(appOkKey(app));
+  $("#appClip").onchange = async () => {
+    const v = +$("#appClip").value; if (!(v > 0)) return;
+    try { B = await post("/api/board/save", { slug: B.slug, apps: { [app]: { clip_cost: v } } }); renderFlow(); } catch (err) { toast(err.message); }
+  };
+  $("#appGo").querySelectorAll("[data-ap]").forEach((el) => el.onchange = () => {
+    const all = JSON.parse(localStorage.getItem(APKEY) || "{}");
+    all[app] = { ...(all[app] || {}), [el.dataset.ap]: el.value }; localStorage.setItem(APKEY, JSON.stringify(all)); renderAppGo();
+  });
+  $("#btnApp").onclick = async (ev) => {
+    ripple(ev);
+    if (!$("#appOk").checked) return toast(`「${A.name} 크레딧 사용을 허락합니다」에 체크해 주세요`);
+    if (dirty) await save();
+    const body = { slug: B.slug, app, confirm: true };
+    try { await post("/api/board/app", body); toast(`🎬 ${A.name} 로 영상 제작을 시작했어요 — 아래 진행 상황`); loadJobs(); }
+    catch (err) {
+      if (err.status === 409 && window.confirm(`${err.message}\n그래도 새로 시작할까요?`)) { await post("/api/board/app", { ...body, force: true }); loadJobs(); }
+      else toast(err.message);
+    }
   };
 }
 
@@ -364,7 +458,7 @@ let lastJobs = "";
 async function loadJobs() {
   try {
     const { jobs } = await api("/api/jobs");
-    const mine = jobs.filter((j) => /^(board|shotlist)/.test(j.kind || "") && ((B && j.slug === B.slug) || (S && j.shotlist === S.slug) || j.id === scriptJob)).slice(0, 8);
+    const mine = jobs.filter((j) => /^(board|shotlist)/.test(j.kind || "") && ((B && j.slug === B.slug) || (S && j.shotlist === S.slug) || j.id === scriptJob || j.id === autoJob)).slice(0, 8);
     chatJobs = new Map(jobs.filter((j) => j.kind === "board-flowchat").map((j) => [j.id, j]));
     // ✍️ 대본 쓰기가 보드를 만들면 그 보드를 연다
     const sj = jobs.find((j) => j.id === scriptJob);
@@ -373,6 +467,14 @@ async function loadJobs() {
       if (sj.status === "done" || sj.status === "failed" || sj.stale) {
         scriptJob = "";
         if (sj.slug) { await loadList(); await openBoard(sj.slug, false); tab(1); toast("Claude가 대본과 장면표를 만들었어요"); }
+      }
+    }
+    const aj = jobs.find((j) => j.id === autoJob);
+    if (aj) {
+      $("#aJob").textContent = `✨ 자동 준비 · ${LABEL[aj.status] || aj.status}${aj.stale ? " (에이전트 멈춤)" : ""} ${(aj.log || []).slice(-1)[0] || ""}`;
+      if (aj.status === "done" || aj.status === "failed" || aj.stale) {
+        autoJob = ""; localStorage.removeItem("ml-auto-job");
+        if (aj.slug) { await loadList(); await openBoard(aj.slug, false); tab(3); toast(aj.status === "done" ? "자동 준비가 끝났어요 — 덩어리 모션을 확인하고 ④ 🎬 영상 제작으로" : "자동 준비가 중간에 멈췄어요 — 진행 상황을 봐 주세요"); }
       }
     }
     const html = mine.map((j) => {
@@ -411,6 +513,18 @@ async function init() {
       scriptJob = j.id; toast("Claude가 줄거리와 샷리스트로 대본을 쓰는 중 — 끝나면 장면표가 열려요"); loadJobs();
     } catch (err) { toast(err.message); }
   };
+  $("#btnAuto").onclick = async (e) => {
+    ripple(e);
+    const text = $("#aText").value.trim();
+    if (text.length < 10) return toast("대본(또는 이야기)을 한두 줄 이상 붙여 넣어 주세요");
+    if (autoJob) return toast("자동 준비가 이미 돌고 있어요 — 아래 진행 상황");
+    try {
+      const j = await post("/api/board/auto", { text, seconds: +$("#aSec").value || null, aspect: $("#aAspect").value, mode: $("#aMode").value, note: $("#aNote").value });
+      autoJob = j.id; localStorage.setItem("ml-auto-job", j.id);
+      toast("Claude 가 샷리스트 · 스타일 · 장면표를 고르고 덩어리 모션까지 만드는 중 — 끝나면 ③ 탭이 열려요"); loadJobs();
+    } catch (err) { toast(err.message); }
+  };
+  autoJob = localStorage.getItem("ml-auto-job") || "";  // 창을 닫았다 열어도 이어서 지켜본다
   $("#btnNew").onclick = async (e) => {
     ripple(e);
     const text = $("#text").value.trim();
@@ -452,7 +566,7 @@ async function init() {
     try { await post("/api/board/join", { slug: B.slug }); toast("이어 붙이는 중"); loadJobs(); setTimeout(() => openBoard(B.slug, false), 6000); }
     catch (err) { toast(err.message); }
   };
-  $("#pick").onchange = () => { if ($("#pick").value) openBoard($("#pick").value); else { B = null; render(); tab(0); $("#text").value = ""; } };
+  $("#pick").onchange = () => { if ($("#pick").value) openBoard($("#pick").value); else { B = null; render(); tab(0); $("#text").value = ""; $("#aText").focus(); } };
   await initShots();
   await loadList();
   // 보드를 고르지 않고 들어오면 가장 최근 보드를 이어서 연다 (?new=1 이면 새로 · 보드가 없으면 ⓪ 줄거리부터)
@@ -460,6 +574,7 @@ async function init() {
   if (qs.get("slug")) await openBoard(qs.get("slug")).catch(() => tab(0));
   else if (latest && !qs.get("tab")) { await openBoard(latest, false).catch(() => {}); tab(STEP_TAB[B?.stage] || 2); }
   else { if (latest) await openBoard(latest, false).catch(() => {}); tab(qs.get("tab") || 0); }
+  if (!B) render();  // 보드가 없으면 ✨ 대본 칸부터
   $("#jobs").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-cancel]");
     if (b && await cancelJob(b.dataset.cancel, b)) { lastJobs = ""; loadJobs(); }

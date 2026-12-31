@@ -10,8 +10,11 @@
                        → 에이전트가 그 영상의 형식을 먼저 분석해 같은 틀로 만든다 (makeshort 의 숏폼 템플릿과 같은 방식)
                      "materials": {"batch", "files": [{"file", "role": auto|use|style|content, "note"}], "links": [url], "brief"}
                        → 올린 자료(템플릿·사진·영상·문서·링크)를 에이전트가 먼저 보고 기획서(research/plan.md)를 쓴 뒤 만든다
+                     "motionzip": {"url"}   MotionZip(8765)에서 고른 링크 (/p/<id> 프롬프트 · /#v=<id> 내 영상) · {"auto": true} 는 에이전트가 목록에서 자동 선정
+                       → 에이전트가 그 모션그래픽을 분석해 색 · 움직임 · 전환 · 배경 효과를 맞춘다 (지시서 Z 단계)
                      "presenter": {"batch", "front", "face", "back", "name", "style": prompt|general|product, "amount": few|half|most, "ai", "consent"}
                        → 인물 사진으로 강사를 만들어 화면에서 프롬프트·내용을 설명하게 한다 (tools/presenter.py)
+  GET  /api/motionzip?url= (또는 ?auto=1)   MotionZip 링크 확인 → {"title", "cat", "kind", "prompt", "image"}
   POST /api/upload?batch=&name=   (본문 = 파일, Content-Type: application/octet-stream, X-Makelong-Upload: 1)  참고 자료·인물 사진 올리기
   POST /api/cast/start   {"plan": {"meta": 3, "gemini": 2, "chatgpt": 1, "adot": 1}}   AI 강사 후보(20대 여성 가상 인물) 만들기 → {"set", "candidates"}
   POST /api/cast/change  {"set", "id", "persona"?}   그 후보를 다른 인물로 다시 만들기
@@ -62,6 +65,7 @@ from common import JOBS, LOCAL, ROOT, SLUG_RE, VIDEOS, browser, read_json, write
 from job import ACTIVE, update  # noqa: E402
 from refs import channel, find, video_id  # noqa: E402
 import meta_search  # noqa: E402
+import motionzip  # noqa: E402
 import board as boardtool  # noqa: E402
 import shotlist as shottool  # noqa: E402
 
@@ -665,6 +669,9 @@ def prepare(b):
     tpl, err = check_template(b.get("template"))
     if err:
         return 400, {"error": err}
+    mz, err = motionzip.check(b.get("motionzip"))
+    if err:
+        return 400, {"error": err}
     mats, err = check_materials(b.get("materials"))
     if err:
         return 400, {"error": err}
@@ -684,7 +691,9 @@ def prepare(b):
             v["eleven"] = eleven
         if cast and cast.get("virtual") and v.get("voice") not in ("bright_f", "warm_f"):  # AI 강사는 20대 여성 목소리
             v["voice"] = CAST_VOICE[cast["virtual"]["persona"]]
-        job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), mode="script" if script else "topic", topic=topic, minutes=minutes, refs=urls, refs_mode=refs_mode, variant=v, variant_labels=variants.describe(v),
+        job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), mode="script" if script else "topic", topic=topic, minutes=minutes, refs=urls, refs_mode=refs_mode, variant=v,
+                      variant_labels={**variants.describe(v), **({"motion": motionzip.label(mz)} if mz else {})},
+                      **({"motionzip": motionzip.brief(mz)} if mz else {}),
                       **({"template": tpl} if tpl else {}),
                       **({"materials": {"files": len(mats["files"]), "links": len(mats["links"]), "brief": bool(mats["brief"])}} if mats else {}),
                       **({"presenter": {"name": cast["name"], "style": cast["style"], "photos": sorted(cast["photos"]), **({"virtual": cast["virtual"]} if cast.get("virtual") else {})}} if cast else {}))
@@ -693,6 +702,8 @@ def prepare(b):
     except OSError as e:
         update(job["id"], status="failed", note=f"올린 파일을 옮기지 못했어요: {e}")
         return 500, {"error": "올린 파일을 옮기지 못했어요. 파일을 다시 올려 주세요"}
+    if mz and (why := motionzip.fetch(mz, LOCAL / "tmp" / job["id"] / "motionzip")):
+        job = update(job["id"], note=why)
     meta = str(b.get("meta") or "").strip()[:20000]
     if meta:  # 사용자가 붙여넣은 메타 AI 답 → 에이전트가 자료로 읽는다
         note = LOCAL / "tmp" / job["id"] / "topic_meta.md"
@@ -709,11 +720,11 @@ def prepare(b):
                  "URLS": "\n".join(f"  - {u}" for u in urls) or ("  - (없음 · 사용자 대본)" if script else "  - (사용 안 함)" if refs_mode == "none" else "  - (자동 선정)"),
                  "BROWSER": BROWSER_GUIDE[browser()], "BROWSER_SHORT": "ego 브라우저" if browser() == "ego" else "구글 크롬(Claude in Chrome)",
                  "GUIDE": variants.ANGLES[v["angle"]]["guide"], "VARIANT": variants.prompt_block(v), "TOPIC": topic or ("(대본에서 정함)" if script else "(자동 선정)"),
-                 "TEMPLATE": template_block(tpl, bool(script)), "MATERIALS": materials_block(mats), "PRESENTER": presenter_block(cast), "TMP": (LOCAL / "tmp" / job["id"]).as_posix()}.items():
+                 "TEMPLATE": template_block(tpl, bool(script)), "MOTIONZIP": motionzip.block(mz), "MATERIALS": materials_block(mats), "PRESENTER": presenter_block(cast), "TMP": (LOCAL / "tmp" / job["id"]).as_posix()}.items():
         text = text.replace("{{" + k + "}}", x)
     try:
         out = paseo(["run", "--no-wait", "--json", "--provider", PROVIDER, *(["--mode", MODE] if MODE != "default" else []),
-                     "--title", f"makelong 롱폼 v{v['version']} · {'템플릿 · ' if tpl else ''}{'자료 · ' if mats else ''}{'강사 · ' if cast else ''}{topic[:40] or ('내 대본' if script else '주제 자동 선정')}", "--label", "app=makelong", "--label", f"job={job['id']}",
+                     "--title", f"makelong 롱폼 v{v['version']} · {'템플릿 · ' if tpl else ''}{'MotionZip · ' if mz else ''}{'자료 · ' if mats else ''}{'강사 · ' if cast else ''}{topic[:40] or ('내 대본' if script else '주제 자동 선정')}", "--label", "app=makelong", "--label", f"job={job['id']}",
                      "--cwd", str(ROOT), text], 90)
         info = json.loads(out[out.find("{"):]) if "{" in out else {}
         job = update(job["id"], agent_id=info.get("agentId") or info.get("id") or "")
@@ -780,7 +791,9 @@ BOARD_STEPS = {  # 단계: (지시서, 작업 종류, 제목)
     "refine": ("board_table.md", "board-refine", "장면표 다듬기"),
     "flow": ("board_flow.md", "board-flow", "🎬 영상 제작 (구글 Flow)"),
     "mv": ("board_flow_mv.md", "board-mv", "🎵 뮤직비디오 (Omni 1.2 Ingredients)"),
+    "app": ("board_app.md", "board-app", "🎬 영상 제작 (무료 크레딧 앱)"),
 }
+VIDEO_KINDS = ("board-flow", "board-mv", "board-app")
 MAX_BOARD_FILE = 500 << 20
 
 
@@ -788,12 +801,12 @@ def board_options():
     return {"video_models": boardtool.VIDEO_MODELS, "default_video_model": boardtool.DEFAULT_VIDEO_MODEL,
             "image_model": boardtool.IMAGE_MODEL, "mv_model": boardtool.MV_MODEL, "modes": boardtool.MODES,
             "resolutions": boardtool.RESOLUTIONS, "photo_kinds": boardtool.PHOTO_KINDS, "chat_examples": boardtool.CHAT_EXAMPLES,
-            "aspects": list(boardtool.ASPECTS), "stages": boardtool.STAGES, "credits": boardtool.FLOW_CREDITS, "credit_source": boardtool.SOURCE, "prices": boardtool.FLOW_PRICES, "browser": "ego 브라우저" if browser() == "ego" else "구글 크롬(Claude in Chrome)"}
+            "aspects": list(boardtool.ASPECTS), "stages": boardtool.STAGES, "credits": boardtool.FLOW_CREDITS, "credit_source": boardtool.SOURCE, "prices": boardtool.FLOW_PRICES, "video_apps": boardtool.VIDEO_APPS, "default_app": boardtool.DEFAULT_APP, "browser": "ego 브라우저" if browser() == "ego" else "구글 크롬(Claude in Chrome)"}
 
 
-def flow_browser(slug, folder):
-    """Flow 공통 브라우저 절 — 이 PC 의 브라우저(윈도우 ego · 리눅스 크롬) 쪽만 남긴다."""
-    text = (ROOT / "prompts" / "flow_browser.md").read_text(encoding="utf-8")
+def flow_browser(slug, folder, name="flow_browser.md"):
+    """Flow(또는 다른 앱) 공통 브라우저 절 — 이 PC 의 브라우저(윈도우 ego · 리눅스 크롬) 쪽만 남긴다."""
+    text = (ROOT / "prompts" / name).read_text(encoding="utf-8")
     drop = "chrome" if browser() == "ego" else "ego"
     text = re.sub(rf"<!--{drop}-->.*?<!--/{drop}-->\n?", "", text, flags=re.S)
     text = re.sub(r"<!--/?(?:ego|chrome)-->\n?", "", text)
@@ -813,8 +826,11 @@ def launch(kind, prompt_file, rep, title, extra, force=False):
     rep = {**rep, "JOB_ID": job["id"], "TMP": (LOCAL / "tmp" / job["id"]).as_posix()}
     if "{{FLOW_BROWSER}}" in text:
         rep["FLOW_BROWSER"] = flow_browser(rep.get("SLUG", slug), rep.get("BOARD_DIR", ""))
-    for k, x in rep.items():
-        text = text.replace("{{" + k + "}}", str(x))
+    if "{{APP_BROWSER}}" in text:  # 앱 이름 · 주소는 아래 값 바꾸기에서 함께 들어간다
+        rep["APP_BROWSER"] = flow_browser(rep.get("SLUG", slug), rep.get("BOARD_DIR", ""), "app_browser.md")
+    for _ in range(2):  # 넣은 절(브라우저 절) 안의 {{..}} 도 바뀌게 두 번
+        for k, x in rep.items():
+            text = text.replace("{{" + k + "}}", str(x))
     try:
         out = paseo(["run", "--no-wait", "--json", "--provider", PROVIDER, *(["--mode", MODE] if MODE != "default" else []),
                      "--title", f"makelong {title}", "--label", "app=makelong", "--label", f"job={job['id']}", "--cwd", str(ROOT), text], 90)
@@ -856,6 +872,25 @@ def board_launch(step, b):
             return 400, {"error": "구글 Flow 크레딧을 쓰는 단계예요 — 「Flow 크레딧 사용을 허락합니다」에 체크해 주세요"}
         if not any(s.get("blockout") for s in bd["scenes"]) and not (bd.get("animatic") or {}).get("file"):
             return 400, {"error": "먼저 ③ 탭에서 무료 덩어리 모션(또는 덩어리 그림)을 만들어 주세요"}
+    if step == "app":
+        app = b.get("app") or boardtool.app_of(bd)
+        cfg = boardtool.app_cfg(bd, app) if app in boardtool.VIDEO_APPS else None
+        if not cfg or app == "flow":
+            return 400, {"error": f"이 앱으로는 만들 수 없어요: {app}"}
+        if not cfg["ready"]:
+            return 400, {"error": f"{cfg['name']} — {cfg['note']}"}
+        if b.get("confirm") is not True:
+            return 400, {"error": f"{cfg['name']} 크레딧을 쓰는 단계예요 — 「크레딧 사용을 허락합니다」에 체크해 주세요"}
+        if not any(s.get("blockout") for s in bd["scenes"]) and not (bd.get("animatic") or {}).get("file"):
+            return 400, {"error": "먼저 ③ 탭에서 무료 덩어리 모션(또는 덩어리 그림)을 만들어 주세요"}
+        boardtool.update(slug, {"video_app": app, "flow": {"mode": "film"}})
+        bal = boardtool.free_balances().get(app) or {}
+        rep.update(APP_ID=app, APP_NAME=cfg["name"], APP_URL=cfg["url"], APP_MODEL=cfg["model"], APP_UNIT=cfg["unit"],
+                   APP_CLIP=f"{cfg['clip_cost']:g}", APP_CLIP_MAX=str(cfg["clip_max"]), APP_DAILY=str(cfg["daily_free"]),
+                   APP_MEASURED="이 보드에서 잰 값" if cfg.get("measured") else "추정 — 실제 값을 재서 기록한다",
+                   APP_BALANCE=f"{bal['value']} ({bal.get('from', '')} · {str(bal.get('at', ''))[:16]})" if bal else "(기록 없음 — 화면에서 읽는다)")
+        extra["app"] = app
+        label = f"🎬 영상 제작 · {cfg['name']}"
     if step == "mv":
         photos = boardtool.flow_of(bd)["photos"]
         if not (photos.get("face") or photos.get("body")):
@@ -863,8 +898,8 @@ def board_launch(step, b):
         if b.get("consent") is not True:
             return 400, {"error": "사진 속 인물이 본인이거나 사용 허락을 받았다는 확인에 체크해 주세요"}
         boardtool.update(slug, {"flow": {"mode": "mv"}})
-    if b.get("daily") and step in ("flow", "mv"):  # 🆓 날마다 무료 크레딧 — 오늘 몫(50 크레딧)만
-        plan = boardtool.daily_plan(bd, "mv" if step == "mv" else "film")
+    if b.get("daily") and step in ("flow", "mv", "app"):  # 🆓 날마다 무료 크레딧 — 오늘 몫(Flow 50 · 앱마다 다름)만
+        plan = boardtool.daily_plan(bd, "mv" if step == "mv" else "film", app=extra.get("app", "flow"))
         if not plan["scenes"]:
             return 409, {"error": "남은 장면이 없어요 — 모든 장면에 영상이 있어요" if not plan["todo"] else "오늘 한도로 만들 수 있는 장면이 없어요"}
         rep["DAILY"] = boardtool.daily_md(bd, plan)
@@ -895,14 +930,21 @@ def board_daily(b):
     if not b.get("on"):
         return 200, boardtool.set_daily(slug, False)
     mode = b.get("mode") if b.get("mode") in boardtool.MODES else boardtool.flow_of(bd)["mode"]
+    app = b.get("app") if b.get("app") in boardtool.VIDEO_APPS else boardtool.app_of(bd)
+    if app != "flow":
+        mode = "film"
+        cfg = boardtool.app_cfg(bd, app)
+        if not cfg["ready"] or not cfg["daily_free"]:
+            return 400, {"error": f"{cfg['name']} — {cfg['note']}"}
+        boardtool.update(slug, {"video_app": app})
     if b.get("confirm") is not True:
-        return 400, {"error": "구글 Flow 크레딧을 쓰는 단계예요 — 「Flow 크레딧 사용을 허락합니다」에 체크해 주세요"}
+        return 400, {"error": "무료 크레딧을 쓰는 단계예요 — 「크레딧 사용을 허락합니다」에 체크해 주세요"}
     if mode == "mv" and b.get("consent") is not True:
         return 400, {"error": "사진 속 인물이 본인이거나 사용 허락을 받았다는 확인에 체크해 주세요"}
     d = boardtool.set_daily(slug, True, b.get("hour", DAILY_HOUR))
     bd = boardtool.load(slug)
     f = boardtool.flow_of(bd)
-    f["daily"] = {**d, "mode": mode, "pc": platform.node(), "consent": mode == "mv"}
+    f["daily"] = {**d, "mode": mode, "app": app, "pc": platform.node(), "consent": mode == "mv"}
     bd["flow"] = f
     boardtool.save(bd)
     code, r = run_daily(slug)
@@ -918,15 +960,16 @@ def run_daily(slug):
         lj = read_json(JOBS / f"{d.get('last_job', '')}.json") or {}
         if lj.get("status") not in ("failed", "canceled"):  # 오늘 몫이 멈췄거나 취소됐으면 다시 할 수 있다
             return 409, {"error": "오늘 몫은 이미 시작했어요 — 내일 이어서 해요"}
-    step = "mv" if d.get("mode") == "mv" else "flow"
-    busy = [j for j in jobs() if j.get("slug") == slug and j.get("kind") in ("board-flow", "board-mv") and j["status"] in ACTIVE and not j.get("stale")]
+    app = d.get("app") if d.get("app") in boardtool.VIDEO_APPS else "flow"
+    step = "app" if app != "flow" else "mv" if d.get("mode") == "mv" else "flow"
+    busy = [j for j in jobs() if j.get("slug") == slug and j.get("kind") in VIDEO_KINDS and j["status"] in ACTIVE and not j.get("stale")]
     if busy:
         return 409, {"error": "이 보드의 영상 작업이 이미 돌고 있어요 — 끝나면 이어서 해요"}
-    plan = boardtool.daily_plan(bd, "mv" if step == "mv" else "film")
+    plan = boardtool.daily_plan(bd, "mv" if step == "mv" else "film", app=app)
     if not plan["todo"]:
         boardtool.set_daily(slug, False)
         return 409, {"error": "모든 장면에 영상이 생겼어요 — 날마다 만들기를 껐어요"}
-    code, r = board_launch(step, {"slug": slug, "confirm": True, "consent": bool(d.get("consent")), "daily": True})
+    code, r = board_launch(step, {"slug": slug, "confirm": True, "consent": bool(d.get("consent")), "daily": True, "app": app})
     if code == 201:
         bd = boardtool.load(slug)
         f = boardtool.flow_of(bd)
@@ -1000,6 +1043,32 @@ def board_script(b):
                   force=bool(b.get("force")))
 
 
+def board_auto(b):
+    """✨ 대본 하나로 자동 준비 — 샷리스트(인물 · 배경 · 소품) · 스타일 · 길이 · 비율 · 장면표를 Claude 가 고르고 덩어리 모션까지 (크레딧 안 씀)."""
+    text = str(b.get("text") or "").strip()[:8000]
+    if len(text) < 10:
+        return 400, {"error": "대본(또는 이야기)을 한두 줄 이상 적어 주세요"}
+    first = next((x for x in text.splitlines() if x.strip()), text)
+    title = str(b.get("title") or "").strip()[:60] or re.sub(r"^\s*\d+[.)]\s*", "", first).strip()[:40]
+    sl = shottool.create(title, text, "")
+    try:
+        sec = float(b["seconds"]) if b.get("seconds") else None
+    except (TypeError, ValueError):
+        sec = None
+    if sec is not None and not 10 <= sec <= 600:
+        return 400, {"error": "전체 길이는 10~600초"}
+    aspect = b.get("aspect") if b.get("aspect") in boardtool.ASPECTS else ""
+    mode = b.get("mode") if b.get("mode") in boardtool.MODES else ""
+    safe = lambda x: str(x or "").replace('"', "'").replace("`", "'")  # noqa: E731
+    return launch("board-auto", "board_auto.md",
+                  {"SHOTS": sl["slug"], "TITLE": safe(title), "SCRIPT": text,
+                   "SECONDS": f"{sec:g}초 (사용자가 정함)" if sec else "자동 — 대본 분량에 맞게 고른다 (보통 30~180초)",
+                   "ASPECT": f"{aspect} (사용자가 정함)" if aspect else "자동 — 대본에 맞게 16:9 · 9:16 · 1:1 중 고른다",
+                   "MODE": f"{boardtool.MODES[mode]} (사용자가 정함)" if mode else "자동 — 노래 · 춤 · 가사 이야기면 뮤직비디오, 아니면 일반 영상",
+                   "NOTE": safe(b.get("note")).strip()[:1000] or "(없음)"},
+                  f"보드 자동 준비 · {title[:30]}", {"shotlist": sl["slug"], "topic": title})
+
+
 def shotlist_launch(step, b):
     sl = shottool.load(b.get("slug") or "")
     rep = {"SLUG": sl["slug"], "TITLE": (sl.get("title") or sl["slug"]).replace("`", "")}
@@ -1051,13 +1120,15 @@ def board_post(path, b):
             return 201, bd
         if path == "/api/board/script":
             return board_script(b)
+        if path == "/api/board/auto":
+            return board_auto(b)
         if path == "/api/board/daily":
             return board_daily(b)
         slug = b.get("slug") or ""
         boardtool.load(slug)  # 없는 보드면 ValueError
         if path == "/api/board/save":
             bd = boardtool.update(slug, b)
-            return 200, {**bd, "estimate": boardtool.estimate(bd)}
+            return 200, {**bd, "estimate": boardtool.estimate(bd), "balances": boardtool.free_balances()}
         if path == "/api/board/blockout":
             return 201, board_bg(slug, "board-blockout", boardtool.blockout, "덩어리 그림 완료")
         if path == "/api/board/animatic":
@@ -1238,7 +1309,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/board":
             try:
                 bd = boardtool.load(q.get("slug", ""))
-                return self.send_json(200, {**bd, "estimate": boardtool.estimate(bd)})
+                return self.send_json(200, {**bd, "estimate": boardtool.estimate(bd), "balances": boardtool.free_balances()})
             except ValueError as e:
                 return self.send_json(404, {"error": str(e)})
         if path == "/api/shotlists":
@@ -1253,6 +1324,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(404, {"error": str(e)})
         if path == "/api/eleven":
             return self.send_json(200, elevoices.catalog())
+        if path == "/api/motionzip":
+            m, err = motionzip.check({"auto": True} if q.get("auto") else {"url": q.get("url", "")})
+            return self.send_json(400, {"error": err}) if err else self.send_json(200, {k: m[k] for k in ("auto", "count", "url", "id", "kind", "title", "cat", "prompt", "image") if k in m})
         if path == "/api/variants":
             v = variants.pick(q)
             return self.send_json(200, {"catalog": variants.catalog(), "next": v})

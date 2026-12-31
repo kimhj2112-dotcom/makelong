@@ -15,6 +15,9 @@ higsmake 의 장면 보드와 같은 흐름이고, 마지막 영상 제작만 �
   python tools/board.py song <slug> --file "노래.mp3" [--bpm 73.8 --beat 0.77 --sfx 0.22]   완성 영상에 깔 노래 (드라이브 music 폴더의 파일 이름)
   python tools/board.py cost <slug>                                   예상 구글 Flow 크레딧
   python tools/board.py mode <slug> film|mv                           일반 영상 / 뮤직비디오
+  python tools/board.py appcost <slug> dreamina 40                    그 앱에서 실제로 쓴 클립당 크레딧을 기록 (다음 계획부터 씀)
+  python tools/board.py balance dreamina 80                           앱 화면에서 읽은 잔액 → myfolder 대시보드에도
+  python tools/board.py balances                                      앱마다 최근 잔액 (makelong 기록 + myfolder)
   python tools/board.py reply <slug> --msg m3 --text "..." [--file 결과.png]   Flow 뮤직 채팅에 결과를 단다 (에이전트용)
 
 단계 (board.json 의 stage): table → edit → motion(덩어리 모션까지 끝) → flow(영상 제작 중) → done
@@ -127,6 +130,8 @@ def estimate(b):
     out["days_free_veo"] = math.ceil(out["veo"] / c["daily_free"]) if sc else 0
     out["daily"] = {m: daily_plan(b, m) for m in MODES}
     out["daily_set"] = f.get("daily") or {}
+    out["apps"] = app_estimates(b)
+    out["app"] = app_of(b)
     return out
 
 
@@ -142,10 +147,18 @@ def scene_done(s):
     return bool((s.get("video") or {}).get("file") or s.get("covered_by"))
 
 
-def daily_plan(b, mode=None, budget=None):
-    """🆓 날마다 무료 크레딧 — 아직 영상이 없는 장면을 앞에서부터, 하루 한도(50) 안에서 고른다."""
+def daily_plan(b, mode=None, budget=None, app=None):
+    """🆓 날마다 무료 크레딧 — 아직 영상이 없는 장면을 앞에서부터, 하루 한도(Flow 50 · 앱마다 다름) 안에서 고른다."""
     f = flow_of(b)
     mode, res = mode if mode in MODES else f["mode"], f["res"]
+    app = app if app in VIDEO_APPS else DEFAULT_APP
+    if app != "flow":
+        cfg = app_cfg(b, app)
+        mode = "film"  # 다른 앱은 일반 영상만
+        budget = budget or cfg["daily_free"] or 0
+        scene_cost = lambda s, _m, _r: app_scene_cost(s, cfg)  # noqa: E731,F811
+    else:
+        scene_cost = globals()["scene_cost"]
     budget = budget or FLOW_CREDITS["daily_free"]
     todo = [s for s in b.get("scenes", []) if not scene_done(s)]
     pick, spent = [], 0
@@ -162,7 +175,7 @@ def daily_plan(b, mode=None, budget=None):
             day += scene_cost(left.pop(0), mode, res)
         if day == 0:
             left.pop(0)  # 한도보다 비싼 장면 — 그날 하나만
-    return {"mode": mode, "res": res, "budget": budget, "scenes": pick, "credits": spent,
+    return {"mode": mode, "res": res, "budget": budget, "scenes": pick, "credits": spent, "app": app,
             "todo": len(todo), "total": len(b.get("scenes", [])), "rest_credits": rest, "days": days}
 
 
@@ -172,6 +185,14 @@ def daily_md(b, plan):
         return ""
     a, z = plan["scenes"][0], plan["scenes"][-1]
     rng = f"{a}" if a == z else f"{a}–{z}"
+    if plan.get("app", "flow") != "flow":
+        cfg = app_cfg(b, plan["app"])
+        return f"""## 🆓 오늘은 「날마다 무료 크레딧」으로 — 이 절이 아래 순서보다 우선한다
+- 오늘 한도 **{plan['budget']} {cfg['unit']}** ({cfg['name']} 하루 무료). 오늘 만들 장면: **{', '.join(map(str, plan['scenes']))}** (예상 {plan['credits']} {cfg['unit']} — 클립당 {cfg['clip_cost']} {'(잰 값)' if cfg.get('measured') else '(추정)'}). **이 장면만** 만든다.
+- 만들기 전에 생성 버튼 · 화면의 {cfg['unit']} 표시를 읽는다. 오늘 쓴 합이 {plan['budget']} 을 넘게 되면 그 장면은 만들지 않고 멈춘다. 모자란다는 표시 · 결제 창이 뜨면 닫고 그 자리에서 멈춘다 — 실패가 아니라 「내일 이어서」다.
+- 이어 붙이기(join)는 **모든 장면에 영상이 생겼을 때만** 한다.
+- 끝: `python tools/job.py {{{{JOB_ID}}}} --status done --note "🆓 {cfg['name']} 오늘 장면 {rng} · <쓴 {cfg['unit']}> {cfg['unit']} · 남은 {cfg['unit']} <N> · 남은 장면 <K>개 (내일 이어서)"`.
+"""
     mv = plan["mode"] == "mv"
     return f"""## 🆓 오늘은 「날마다 무료 크레딧」으로 — 이 절이 아래 순서보다 우선한다
 - 오늘 한도 **{plan['budget']} 크레딧** (구글 Flow 하루 무료 크레딧). 오늘 만들 장면: **{', '.join(map(str, plan['scenes']))}** (예상 {plan['credits']} 크레딧). **이 장면만** 만든다 — 다른 장면, 이미 영상이 있는 장면은 건드리지 않는다.
@@ -216,6 +237,121 @@ def estimate_md(b):
         lines.append(f"- 원화 ({label} {e[k]} 크레딧): {p['plan']} 구독 단가로 약 {krw(e[k], 'plan'):,}원 · 충전으로 사면 약 {krw(e[k], 'topup'):,}원 (환율 {p['usd_krw']:,}원)")
     lines.append(f"- 충전은 {' · '.join(p['topup_plans'])} 만 (Google One 안내) — 충전 · 구독 · 업그레이드는 하지 않는다")
     return "\n".join(lines)
+
+
+# 무료 크레딧이 있는 영상 앱 — myfolder 대시보드 「내 무료 크레딧」과 같은 목록 (2027-01-01).
+# Flow 만 공식 단가가 있다. Dreamina · Leonardo 는 영상 한 편의 크레딧이 공식 표에 없어 추정값으로 시작하고,
+# 에이전트가 생성 버튼에 보이는 값을 `board.py appcost` 로 남기면 그 보드부터 그 값을 쓴다.
+VIDEO_APPS = {
+    "flow": {"name": "구글 Flow", "model": "Veo 3.1 Lite", "unit": "크레딧", "daily_free": 50, "clip_cost": 10, "clip_max": 8,
+             "checked": True, "ready": True, "url": "https://labs.google/fx/tools/flow", "buy_url": "https://one.google.com/ai/activity",
+             "note": "하루 무료 50 · 클립당 10 (8초까지) · 공식 도움말"},
+    "dreamina": {"name": "Dreamina", "model": "Seedance 2.0 (무료 계정에 열린 모델)", "unit": "크레딧", "daily_free": 120, "clip_cost": 40, "clip_max": 5,
+                 "checked": False, "ready": True, "url": "https://dreamina.capcut.com/ai-tool/home", "buy_url": "https://dreamina.capcut.com/ai-tool/pricing",
+                 "note": "하루 무료 120 (Dreamina 안내) · 영상 한 편 크레딧은 공식 표가 없어 추정 — 실제로 쓴 값을 기록해 고쳐요"},
+    "leonardo": {"name": "Leonardo AI", "model": "무료 계정에 열린 영상 모델 (Motion 계열)", "unit": "토큰", "daily_free": 150, "clip_cost": 50, "clip_max": 5,
+                 "checked": False, "ready": True, "url": "https://app.leonardo.ai/", "buy_url": "https://leonardo.ai/pricing/",
+                 "note": "하루 무료 150 토큰 (안 쓰면 사라짐) · 영상 토큰은 공식 표가 없어 추정(제3자 글 40–60) — 실제로 쓴 값을 기록해 고쳐요"},
+    "muse": {"name": "Muse Video 2", "model": "Muse Video 2", "unit": "크레딧", "daily_free": None, "clip_cost": None, "clip_max": 5,
+             "checked": False, "ready": False, "url": "https://muse.ai/", "buy_url": "",
+             "note": "무료 분량이 확인되지 않아 자동 제작은 아직 못 해요 (myfolder 「확인 필요」)"},
+}
+DEFAULT_APP = "flow"
+
+
+def app_of(b):
+    a = b.get("video_app")
+    return a if a in VIDEO_APPS else DEFAULT_APP
+
+
+def app_cfg(b, app):
+    """앱 기본값 + 이 보드에서 실제로 잰 클립 단가."""
+    cfg = {**VIDEO_APPS[app], "id": app}
+    got = ((b.get("apps") or {}).get(app) or {}).get("clip_cost")
+    if isinstance(got, (int, float)) and got > 0:
+        cfg.update(clip_cost=got, checked=True, measured=True)
+    return cfg
+
+
+def app_scene_cost(s, cfg):
+    """다른 앱은 장면마다 클립 하나 (앱의 최대 길이까지 · board_app.md 와 같게)."""
+    return cfg["clip_cost"] or 0
+
+
+def set_app_cost(slug, app, credits):
+    if app not in VIDEO_APPS:
+        raise ValueError(f"모르는 앱: {app}")
+    if not 0 < float(credits) <= 100000:
+        raise ValueError("클립 단가는 0보다 커야 해요")
+    b = load(slug)
+    b.setdefault("apps", {}).setdefault(app, {})["clip_cost"] = float(credits) if float(credits) % 1 else int(credits)
+    b["apps"][app]["at"] = datetime.now().isoformat(timespec="seconds")
+    save(b)
+    return b["apps"][app]
+
+
+BAL_RE = re.compile(r"(?:남은 크레딧|남은 토큰|잔액)\s*(?:약\s*)?([\d,]*\d)(?:\s*(?:→|->)\s*([\d,]*\d))?")
+FLOW_JOB_RE = re.compile(r"flow|mv|image")
+
+
+def myfolder_checks():
+    """myfolder 대시보드가 화면에서 확인한 잔액 파일 (PC 마다 따로 · GitHub 제외)."""
+    home = Path.home()
+    for d in (os.environ.get("MYFOLDER_DIR"), home / "github" / "myfolder", home / "myfolder"):
+        if d and (Path(d) / "my-app" / "credit-checks.json").exists():
+            return Path(d) / "my-app" / "credit-checks.json"
+    return None
+
+
+def free_balances():
+    """앱마다 가장 최근에 읽은 잔액 {app: {"value", "at", "from"}} — makelong 작업 기록 + myfolder 의 직접 확인 값."""
+    recs = {a: [] for a in VIDEO_APPS}
+    for f in (ROOT / "jobs").glob("*.json"):
+        j = read_json(f) or {}
+        kind = str(j.get("kind") or "")
+        app = j.get("app") or ("flow" if kind.startswith(("board", "shotlist")) and FLOW_JOB_RE.search(kind) else None)
+        if app not in recs:
+            continue
+        vals = [m for line in j.get("log") or [] if isinstance(line, str) for m in BAL_RE.findall(line)]
+        if vals:
+            a, z = vals[-1]
+            recs[app].append({"value": int((z or a).replace(",", "")), "at": j.get("updated") or "", "from": "makelong"})
+    cf = myfolder_checks()
+    for app, v in ((read_json(cf) or {}) if cf else {}).items():
+        if app in recs and isinstance(v, dict) and isinstance(v.get("value"), (int, float)):
+            recs[app].append({"value": v["value"], "at": v.get("at") or "", "from": "myfolder 직접 확인"})
+    out = {}
+    for app, rs in recs.items():
+        rs = sorted(rs, key=lambda r: str(r["at"])[:19])
+        if rs:
+            out[app] = rs[-1]
+    return out
+
+
+def record_balance(app, value):
+    """에이전트가 앱 화면에서 읽은 잔액을 myfolder 대시보드에도 남긴다 (그 파일이 있을 때만)."""
+    cf = myfolder_checks()
+    if not cf or app not in VIDEO_APPS:
+        return None
+    d = read_json(cf) or {}
+    d[app] = {"value": int(value), "at": datetime.now().astimezone().isoformat(timespec="seconds")}
+    write_json(cf, d)
+    return d[app]
+
+
+def app_estimates(b):
+    """앱마다 이 보드 전체 · 남은 장면 크레딧, 하루 무료로 며칠, 오늘 몫."""
+    out = {}
+    todo = [s for s in b.get("scenes", []) if not scene_done(s)]
+    for app in VIDEO_APPS:
+        cfg = app_cfg(b, app)
+        if not cfg["clip_cost"]:
+            out[app] = {**cfg, "total": None, "rest": None, "plan": None}
+            continue
+        out[app] = {**cfg, "total": round(sum(app_scene_cost(s, cfg) for s in b.get("scenes", []))),
+                    "rest": round(sum(app_scene_cost(s, cfg) for s in todo)),
+                    "plan": daily_plan(b, "film", app=app) if cfg["daily_free"] else None}
+    return out
 
 
 DEFAULT_VIDEO_MODEL = "veo31_then_omni"
@@ -552,6 +688,11 @@ def update(slug, patch):
             s["pin"] = ""
     if patch.get("video_model") in {m["id"] for m in VIDEO_MODELS}:
         b["video_model"] = patch["video_model"]
+    if patch.get("video_app") in VIDEO_APPS:
+        b["video_app"] = patch["video_app"]
+    for app, v in (patch.get("apps") or {}).items() if isinstance(patch.get("apps"), dict) else ():
+        if app in VIDEO_APPS and isinstance(v, dict) and isinstance(v.get("clip_cost"), (int, float)) and 0 < v["clip_cost"] <= 100000:
+            b.setdefault("apps", {}).setdefault(app, {}).update(clip_cost=v["clip_cost"], at=datetime.now().isoformat(timespec="seconds"), by="화면")
     if isinstance(patch.get("flow"), dict):
         b["flow"] = flow_patch(b.get("flow") or {}, patch["flow"])
     if patch.get("stage") in STAGES:
@@ -876,6 +1017,9 @@ if __name__ == "__main__":
     p = sub.add_parser("covered"); p.add_argument("slug"); p.add_argument("--scene", type=int, required=True); p.add_argument("--by", type=int, required=True)
     p = sub.add_parser("daily"); p.add_argument("slug")
     p = sub.add_parser("mode"); p.add_argument("slug"); p.add_argument("mode", choices=list(MODES))
+    p = sub.add_parser("appcost"); p.add_argument("slug"); p.add_argument("app", choices=list(VIDEO_APPS)); p.add_argument("credits", type=float)
+    p = sub.add_parser("balance"); p.add_argument("app", choices=list(VIDEO_APPS)); p.add_argument("value", type=int)
+    p = sub.add_parser("balances")
     p = sub.add_parser("reply"); p.add_argument("slug"); p.add_argument("--msg", required=True); p.add_argument("--text", required=True)
     p.add_argument("--file", action="append", default=[])
     a = ap.parse_args()
@@ -910,6 +1054,12 @@ if __name__ == "__main__":
             covered(a.slug, a.scene, a.by); print(f"장면 {a.scene} ← 장면 {a.by} 영상에 포함")
         elif a.cmd == "daily":
             print(json.dumps(daily_plan(load(a.slug)), ensure_ascii=False))
+        elif a.cmd == "appcost":
+            print(json.dumps(set_app_cost(a.slug, a.app, a.credits), ensure_ascii=False))
+        elif a.cmd == "balance":
+            print(json.dumps(record_balance(a.app, a.value) or {"note": "myfolder 잔액 파일이 없어 기록만 건너뜀"}, ensure_ascii=False))
+        elif a.cmd == "balances":
+            print(json.dumps(free_balances(), ensure_ascii=False, indent=1))
         elif a.cmd == "mode":
             print(update(a.slug, {"flow": {"mode": a.mode}})["flow"]["mode"])
         elif a.cmd == "reply":

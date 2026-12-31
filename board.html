@@ -28,12 +28,26 @@
       <button role="tab" data-tab="1">① ✍️ 대본 · 장면표</button>
       <button role="tab" data-tab="2">② 화면 고치기</button>
       <button role="tab" data-tab="3">③ 덩어리 모션 <small>무료</small></button>
-      <button role="tab" data-tab="4">④ 🎬 영상 제작 <small>구글 Flow</small></button>
+      <button role="tab" data-tab="4">④ 🎬 영상 제작 <small>무료 크레딧 앱</small></button>
       <a class="tab-link" id="topupLink" href="https://one.google.com/ai/activity" target="_blank" rel="noopener" title="Google One 「AI 크레딧 받기」 화면을 새 탭으로 열어요 — 결제는 직접">💳 크레딧 충전 <small>Google One ↗</small></a>
     </nav>
 
     <!-- ⓪ 줄거리 · 샷리스트 -->
     <section class="tab" data-panel="0">
+      <div class="auto-box" id="autoBox" hidden>
+        <h2>✨ 새 보드 — 대본부터 넣기</h2>
+        <p class="hint">대본(또는 이야기)을 붙여 넣고 누르면 Claude 가 <b>제목 · 공통 스타일 · 길이 · 화면 비율 · 일반 영상/뮤직비디오 · 샷리스트(인물 · 배경 · 소품) · 장면표</b>를 골라 채우고 <b>덩어리 모션</b>까지 만들어요. 크레딧은 쓰지 않아요 — 끝나면 ③ 덩어리 모션 탭이 열려요.</p>
+        <textarea id="aText" rows="8" maxlength="8000" placeholder="예: 해질녘 눈 오기 전의 서울 도심. 텅 빈 보도에 찬바람이 불어 마른 잎이 굴러간다.&#10;멀리서 긴 머리의 여자가 걸어 들어온다 …&#10;(한 줄에 한 장면이어도, 이야기 글이어도 돼요)"></textarea>
+        <div class="f-opts">
+          <label><small>전체 길이(초)</small><input id="aSec" type="number" min="10" max="600" step="5" placeholder="자동"></label>
+          <label><small>화면 비율</small><select id="aAspect"><option value="">자동</option><option>16:9</option><option>9:16</option><option>1:1</option></select></label>
+          <label><small>만들 것</small><select id="aMode"><option value="">자동</option><option value="film">일반 영상</option><option value="mv">뮤직비디오</option></select></label>
+          <label class="grow"><small>덧붙일 요청 (선택)</small><input id="aNote" maxlength="1000" placeholder="예: 따뜻한 필름 톤, 마지막은 웃으며 끝나게"></label>
+        </div>
+        <div class="actions"><button class="icon-btn big" id="btnAuto"><span class="ic" aria-hidden="true">✨</span><b>이 대본으로 자동 준비</b><small>샷리스트 · 스타일 · 장면표 → 덩어리 모션 · 크레딧 안 씀</small></button></div>
+        <p class="hint" id="aJob" aria-live="polite"></p>
+        <p class="hint">직접 하나씩 고르고 싶으면 아래 칸을 쓰세요.</p>
+      </div>
       <p class="hint">대본을 쓰기 <b>전에</b> 줄거리를 적고 등장인물 · 배경 · 소품의 참고 샷을 정해요. 인물은 <b>얼굴 · 정면 · 뒷면</b>, 배경은 <b>전경 · 눈높이 · 디테일</b>, 소품은 <b>정면 · 45도 · 디테일</b>. 샷마다 프롬프트가 저절로 만들어지고, <b>🍌 Nano Banana 3로 그림 만들기</b>를 누르면 구글 Flow 에서 참고 그림까지 만들어 넣어요.</p>
       <div class="form">
         <label><small>샷리스트</small><select id="sPick" aria-label="만든 샷리스트 열기"><option value="">+ 새 샷리스트</option></select></label>
@@ -118,7 +132,11 @@
 
     <!-- ④ 영상 제작 (구글 Flow) -->
     <section class="tab" data-panel="4">
-      <div class="modes" role="tablist" aria-label="만들 것">
+      <h3 class="sub-h">영상 만들 앱 고르기 <small>myfolder 「내 무료 크레딧」 앱 · 잔액은 makelong 작업 기록 + myfolder 직접 확인 값</small></h3>
+      <div class="apps" id="fApps" role="radiogroup" aria-label="영상 만들 앱"></div>
+      <div id="appGo" aria-live="polite"></div>
+      <div class="daily" id="fDaily" aria-live="polite"></div>
+      <div class="modes" role="tablist" aria-label="만들 것" data-flow-only>
         <button type="button" role="tab" data-mode="film">🎬 일반 영상</button>
         <button type="button" role="tab" data-mode="mv">🎵 뮤직비디오</button>
       </div>
@@ -131,7 +149,7 @@
       <div class="chips" id="fChips" aria-label="참고 프롬프트 예시"></div>
 
       <!-- 일반 영상 -->
-      <div class="final-go" data-show="film">
+      <div class="final-go" data-show="film" data-flow-only>
         <button class="icon-btn big" id="btnFlow"><span class="ic" aria-hidden="true">🎬</span><b>영상 제작</b><small>구글 Flow · Nano Banana 3 → Veo 3.1 Lite → Omni 1.2 Flash → final.mp4</small></button>
         <div class="f-opts">
           <label><small>영상 모델 순서</small><select id="fModel" aria-label="영상 모델"></select></label>
@@ -139,11 +157,10 @@
         </div>
         <p class="hint" id="fNote"></p>
       </div>
-      <div class="daily" id="fDaily" aria-live="polite"></div>
-      <div class="cost" id="fCost" aria-live="polite"></div>
+      <div class="cost" id="fCost" aria-live="polite" data-flow-only></div>
 
       <!-- 뮤직비디오 -->
-      <div data-show="mv">
+      <div data-show="mv" data-flow-only>
         <h3 class="sub-h">🎵 뮤직비디오 — Video · <b id="mvModel">Omni 1.2 Ingredients</b> · 얼굴 사진 + 전신 사진 · 프레임마다 동작 → 프레임 저장 → Animate</h3>
         <div class="photos" id="photos"></div>
         <div id="frames"></div>
@@ -157,7 +174,7 @@
       </div>
 
       <!-- Flow 뮤직 채팅 -->
-      <section class="chat" aria-labelledby="chatTitle">
+      <section class="chat" aria-labelledby="chatTitle" data-flow-only>
         <h3 class="sub-h" id="chatTitle">💬 Flow 뮤직 채팅 <small>사진을 넣고 원하는 것을 적으면 구글 Flow 가 만들어 답해요 · 답 그림은 사진 칸으로 보낼 수 있어요</small></h3>
         <div class="photos sm" id="chatPhotos"></div>
         <div class="log" id="chatLog" aria-live="polite"></div>
