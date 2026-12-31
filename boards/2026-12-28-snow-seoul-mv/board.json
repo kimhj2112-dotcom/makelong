@@ -643,7 +643,7 @@
       }
     }
   ],
-  "updated": "2026-12-31T08:18:52",
+  "updated": "2026-12-31T15:03:53",
   "shotlist": "2026-12-28-snow-seoul-mv",
   "animatic": {
     "file": "boards/2026-12-28-snow-seoul-mv/animatic_draft.mp4",
@@ -651,5 +651,11 @@
     "at": "2026-12-29T03:50:29",
     "draft": true
   },
-  "final": "boards/2026-12-28-snow-seoul-mv/final.mp4"
+  "final": "boards/2026-12-28-snow-seoul-mv/final_mv.mp4",
+  "song": {
+    "file": "2026-12-06 StyleKorean winter.mp3",
+    "bpm": 73.8,
+    "beat": 0.77,
+    "sfx": 0.22
+  }
 }

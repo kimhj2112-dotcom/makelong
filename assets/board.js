@@ -323,7 +323,7 @@ function renderGrid() {
 
 function renderFinal() {
   $("#final").innerHTML = B.final ? `<h3>완성 영상</h3><video class="fin" src="${fileUrl(B.final, B.updated)}" controls playsinline></video>
-    <p><a class="btn" href="${B.final}" download>⬇ final.mp4 받기</a></p>` : "";
+    <p><a class="btn" href="${B.final}" download>⬇ ${B.final.split("/").pop()} 받기</a></p>` : "";
 }
 
 async function putFile(url, f) {

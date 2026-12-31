@@ -69,7 +69,7 @@ PORT = int(os.environ.get("MAKELONG_PORT", "8773"))
 PROVIDER = os.environ.get("MAKELONG_PROVIDER", "claude")
 MODE = os.environ.get("MAKELONG_MODE", "auto")  # 결제가 아니면 묻지 않고 진행 (사용자 지시 2026-12-01). default = 매번 허가
 MINUTES = (3, 5, 8, 12, 15)
-PUBLIC = re.compile(r"^/(?:|index\.html|video\.html|board\.html|favicon\.ico|assets/[\w.-]+|docs/[\w.-]+|videos/[\w-]+/(?:final\.mp4|thumb\.jpg|captions\.srt|stills/s\d+\.jpg|presenter/[\w-]+\.png)|boards/[\w-]+/(?:(?:blockout|image|video)/scene\d+\.(?:png|jpg|webp|mp4|mov|webm)|flow/(?:face|body|daily)\.(?:png|jpg|webp)|flow/chat/m\d+-\d+\.(?:png|jpg|webp|mp4|mov|webm)|(?:animatic|animatic_draft|final)\.mp4)|shotlists/[\w-]+/ref/[\w-]+\.(?:png|jpg|webp))$")
+PUBLIC = re.compile(r"^/(?:|index\.html|video\.html|board\.html|favicon\.ico|assets/[\w.-]+|docs/[\w.-]+|videos/[\w-]+/(?:final\.mp4|thumb\.jpg|captions\.srt|stills/s\d+\.jpg|presenter/[\w-]+\.png)|boards/[\w-]+/(?:(?:blockout|image|video)/scene\d+\.(?:png|jpg|webp|mp4|mov|webm)|flow/(?:face|body|daily)\.(?:png|jpg|webp)|flow/chat/m\d+-\d+\.(?:png|jpg|webp|mp4|mov|webm)|(?:animatic|animatic_draft|final|final_mv)\.mp4)|shotlists/[\w-]+/ref/[\w-]+\.(?:png|jpg|webp))$")
 UPLOADS = LOCAL / "uploads"  # 만들기 전에 올린 자료 → 만들기를 누르면 작업 폴더(tmp/<job>)로 옮긴다
 BATCH_RE = re.compile(r"^[a-z0-9]{12,32}$")
 FILE_KINDS = {
@@ -1061,7 +1061,7 @@ def board_post(path, b):
             draft = bool(b.get("draft"))
             return 201, board_bg(slug, "board-animatic", lambda s: boardtool.animatic(s, draft), "덩어리 모션 완료 → animatic.mp4 · 다음은 ④ 🎬 영상 제작")
         if path == "/api/board/join":
-            return 201, board_bg(slug, "board-join", boardtool.join, "장면 영상 이어 붙이기 완료 → final.mp4")
+            return 201, board_bg(slug, "board-join", boardtool.join, "장면 영상 이어 붙이기 완료 (노래를 정했으면 노래까지)")
         if path == "/api/board/chat":
             return board_chat(b)
         if path == "/api/board/photo_from":

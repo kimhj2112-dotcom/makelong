@@ -11,7 +11,8 @@ higsmake 의 장면 보드와 같은 흐름이고, 마지막 영상 제작만 �
   python tools/board.py latest <slug> --stage image --scene 2         내려받기 폴더의 가장 최근 파일을 그 장면에 넣기
   python tools/board.py blockout <slug> [--scenes 1,3]                 이 PC에서 덩어리 그림 PNG (무료)
   python tools/board.py animatic <slug> [--draft]                      덩어리 모션(애니매틱) animatic.mp4 (무료 · 이 PC)
-  python tools/board.py join <slug>                                    장면 영상을 이어 붙여 final.mp4
+  python tools/board.py join <slug>                                    장면 영상을 이어 붙여 final.mp4 (노래를 정했으면 노래까지 깔아 final_mv.mp4)
+  python tools/board.py song <slug> --file "노래.mp3" [--bpm 73.8 --beat 0.77 --sfx 0.22]   완성 영상에 깔 노래 (드라이브 music 폴더의 파일 이름)
   python tools/board.py cost <slug>                                   예상 구글 Flow 크레딧
   python tools/board.py mode <slug> film|mv                           일반 영상 / 뮤직비디오
   python tools/board.py reply <slug> --msg m3 --text "..." [--file 결과.png]   Flow 뮤직 채팅에 결과를 단다 (에이전트용)
@@ -31,7 +32,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import ROOT, read_json, write_json  # noqa: E402
+from common import MUSIC, ROOT, read_json, write_json  # noqa: E402
 
 BOARDS = ROOT / "boards"
 SLUG_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+$")
@@ -727,8 +728,92 @@ def probe(path):
     return {"dur": dur, "audio": bool(re.search(r"Stream #.*Audio:", r.stderr))}
 
 
+def set_song(slug, file, bpm=None, beat=0.0, sfx=0.22):
+    """완성 영상에 깔 노래. file = 드라이브 music 폴더의 파일 이름 (PC마다 폴더가 달라 이름만 적는다)."""
+    name = Path(file).name
+    if not (MUSIC / name).is_file():
+        raise ValueError(f"노래 파일이 없어요: {MUSIC / name}")
+    if bpm is not None and bpm <= 0:
+        raise ValueError("bpm 은 0보다 커야 해요")
+    b = load(slug)
+    b["song"] = {"file": name, "bpm": bpm, "beat": beat, "sfx": sfx}
+    save(b)
+    return b["song"]
+
+
+def song_cuts(b):
+    """노래에 맞춘 [(영상 파일, 시작, 끝)] — 장면표 시간대로, bpm 이 있으면 컷을 가장 가까운 박자로 옮긴다.
+    장면 1부터 영상이 끊기지 않는 데까지만. covered_by 장면은 앞 영상이 이어서 채운다."""
+    song, clips = b["song"], []
+    for s in b["scenes"]:
+        f = (s.get("video") or {}).get("file")
+        if f and (ROOT / f).is_file():
+            clips.append([ROOT / f, s["start"], s["end"]])
+        elif s.get("covered_by") and clips:
+            clips[-1][2] = s["end"]
+        else:
+            break
+    if not clips:
+        raise ValueError("장면 1 영상이 없어 노래에 맞출 수 없어요")
+    if song.get("bpm"):
+        step, beat = 60 / song["bpm"], song.get("beat") or 0
+        for a, c in zip(clips, clips[1:]):
+            a[2] = c[1] = beat + round((c[1] - beat) / step) * step
+    return [tuple(c) for c in clips]
+
+
+def run_ffmpeg(*args):
+    r = subprocess.run([ffmpeg(), "-y", "-v", "error", *map(str, args)], capture_output=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise ValueError("ffmpeg 실패: " + r.stderr[-400:])
+
+
+def join_song(slug, log=print):
+    """장면을 노래 시간대로 잘라 붙이고 노래를 깐다 → final_mv.mp4. 장면마다 따로 인코딩해 메모리를 적게 쓴다."""
+    b = load(slug)
+    folder, song, fps = path_of(slug), b["song"], 24
+    mp3 = MUSIC / song["file"]
+    if not mp3.is_file():  # 노래 없이 조용히 만들지 않는다
+        raise ValueError(f"노래 파일이 없어요: {mp3}")
+    cuts = song_cuts(b)
+    W, H = ASPECTS.get(b.get("aspect"), (1080, 1920))
+    tmp = folder / "_tmp" / "join"
+    tmp.mkdir(parents=True, exist_ok=True)
+    ins, flt, cat = [], [], ""
+    for i, (v, t0, t1) in enumerate(cuts):
+        # 클립이 조금 짧으면 마지막 프레임을 잡아 둔다. 프레임 수로 잘라 뒤로 갈수록 밀리지 않게
+        run_ffmpeg("-i", v, "-an", "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps},setsar=1,tpad=stop=-1:stop_mode=clone",
+                   "-frames:v", round(t1 * fps) - round(t0 * fps), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", tmp / f"{i:02d}.mp4")
+        log(f"장면 영상 {i + 1}/{len(cuts)}")
+        d = t1 - t0
+        if probe(v)["audio"]:
+            ins += ["-vn", "-i", v]
+        else:
+            ins += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
+        flt.append(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:{d:.4f},asetpts=PTS-STARTPTS[a{i}]")
+        cat += f"[a{i}]"
+    n, total = len(cuts), cuts[-1][2]
+    flt += [f"{cat}concat=n={n}:v=0:a=1,volume={song.get('sfx', 0.22)}[sfx]",
+            f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo,apad,atrim=0:{total:.4f},afade=t=out:st={max(0, total - 3):.3f}:d=3[song]",
+            "[song][sfx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=disabled[a]"]
+    run_ffmpeg(*ins, "-i", mp3, "-filter_complex", ";".join(flt), "-map", "[a]", "-c:a", "aac", "-b:a", "192k", tmp / "mix.m4a")
+    (tmp / "list.txt").write_text("".join(f"file '{i:02d}.mp4'\n" for i in range(n)), encoding="utf-8")
+    run_ffmpeg("-f", "concat", "-i", tmp / "list.txt", "-i", tmp / "mix.m4a", "-map", "0:v", "-map", "1:a", "-c", "copy",
+               "-movflags", "+faststart", tmp / "out.mp4")
+    out = folder / "final_mv.mp4"
+    os.replace(tmp / "out.mp4", out)
+    shutil.rmtree(tmp)
+    b = load(slug)  # 인코딩하는 동안 화면에서 고친 값을 덮지 않게
+    b["final"] = f"boards/{slug}/{out.name}"
+    b["stage"] = "done"
+    save(b)
+    return out
+
+
 def join(slug):
     b = load(slug)
+    if b.get("song"):
+        return join_song(slug)
     folder = path_of(slug)
     vids = [ROOT / s["video"]["file"] for s in b["scenes"] if (s.get("video") or {}).get("file")]
     vids = [v for v in vids if v.is_file()]
@@ -783,6 +868,8 @@ if __name__ == "__main__":
     p.add_argument("--scene", type=int, required=True); p.add_argument("--minutes", type=int, default=30)
     p = sub.add_parser("blockout"); p.add_argument("slug"); p.add_argument("--scenes")
     p = sub.add_parser("join"); p.add_argument("slug")
+    p = sub.add_parser("song"); p.add_argument("slug"); p.add_argument("--file", required=True)
+    p.add_argument("--bpm", type=float); p.add_argument("--beat", type=float, default=0.0); p.add_argument("--sfx", type=float, default=0.22)
     p = sub.add_parser("animatic"); p.add_argument("slug"); p.add_argument("--draft", action="store_true")
     p = sub.add_parser("stage"); p.add_argument("slug"); p.add_argument("stage", choices=STAGES)
     p = sub.add_parser("cost"); p.add_argument("slug")
@@ -813,6 +900,8 @@ if __name__ == "__main__":
                 print(f)
         elif a.cmd == "join":
             print(join(a.slug))
+        elif a.cmd == "song":
+            print(json.dumps(set_song(a.slug, a.file, a.bpm, a.beat, a.sfx), ensure_ascii=False))
         elif a.cmd == "animatic":
             print(animatic(a.slug, a.draft))
         elif a.cmd == "cost":

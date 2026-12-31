@@ -43,7 +43,8 @@
 python tools/board.py show <slug>              # 장면표 + 영상 제작 설정
 python tools/board.py mode <slug> mv           # 뮤직비디오로
 python tools/board.py latest <slug> --stage video --scene 2   # 내려받기 폴더 최신 파일 → 장면
-python tools/board.py join <slug>              # final.mp4
+python tools/board.py song <slug> --file "노래.mp3"   # 완성 영상에 깔 노래 (드라이브 music 폴더)
+python tools/board.py join <slug>              # final.mp4 · 노래를 정했으면 final_mv.mp4
 ```
 
 ## 필요한 것

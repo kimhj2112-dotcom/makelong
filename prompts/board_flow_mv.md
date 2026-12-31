@@ -38,5 +38,5 @@
 5. 결과가 나오면 내려받는다:
    - 프레임마다 따로 나오면 장면 N 에 `board.py latest {{SLUG}} --stage video --scene N` (`--via flow:omni-1.2-ingredients`).
    - 한 편으로 나오면 `board.py place {{SLUG}} --stage video --scene 1 --file <받은 파일> --via flow:omni-1.2-ingredients` 로 장면 1 에 넣고 note 에 「한 편으로 나옴」.
-6. 영상이 하나 이상이면 `python tools/board.py join {{SLUG}}` → `final.mp4`.
+6. 영상이 하나 이상이면 `python tools/board.py join {{SLUG}}` → `final.mp4`. 이 보드에 깔 노래가 있으면(대본 · 샷리스트에 적힌 드라이브 `music` 파일) 먼저 `python tools/board.py song {{SLUG}} --file "노래.mp3"` 로 정한다 → join 이 장면을 노래 시간대로 자르고 노래를 깔아 `final_mv.mp4` 를 만든다. 결과에 노래가 들어갔는지 확인하고 job note 에 적는다.
 7. `python tools/job.py {{JOB_ID}} --status done --note "뮤직비디오 완료 · 프레임 N개 · {{RES}} · final.mp4"` · 아무것도 못 만들었으면 `--status failed` 와 이유.

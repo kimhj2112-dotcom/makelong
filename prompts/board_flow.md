@@ -46,6 +46,6 @@
       - Omni 1.2 Flash 도 막히면 거기서 멈춘다 (충전은 사용자가 직접).
    d. 나온 영상을 내려받아 `board.py latest ... --stage video --scene N` → `--note "장면 N · <모델> · <크레딧>"`.
    끝나면 `--note "② 영상 N/M (Veo a · Omni b)"`.
-3. **이어 붙이기** — 영상이 하나 이상이면 `python tools/board.py join {{SLUG}}` → `{{BOARD_DIR}}/final.mp4`.
+3. **이어 붙이기** — 영상이 하나 이상이면 `python tools/board.py join {{SLUG}}` → `{{BOARD_DIR}}/final.mp4`. 이 보드에 깔 노래가 있으면(대본 · 샷리스트에 적힌 드라이브 `music` 파일) 먼저 `python tools/board.py song {{SLUG}} --file "노래.mp3"` 로 정한다 → join 이 장면을 노래 시간대로 자르고 노래를 깔아 `final_mv.mp4` 를 만든다. 결과에 노래가 들어갔는지 확인하고 job note 에 적는다.
 4. `python tools/job.py {{JOB_ID}} --status done --note "영상 제작 완료 · 이미지 a · 영상 b/M (Veo x · Omni y) · final.mp4"`.
    크레딧이 떨어져 중간에 멈췄으면 만든 것을 그대로 두고 `--status done --note "Flow 크레딧에서 멈춤 — 남은 장면: …"` · 아무것도 못 만들었으면 `--status failed` 와 이유.
