@@ -1132,7 +1132,7 @@ def board_put(handler, u):
 
 
 class Server(ThreadingHTTPServer):
-    allow_reuse_address = False  # 윈도우에서 서버 두 개가 같은 주소로 뜨지 않게
+    allow_reuse_address = os.name != "nt"  # 윈도우: 서버 두 개가 같은 주소로 뜨지 않게 끈다. 리눅스: 끄자마자 다시 켤 수 있게 켠다 (켜진 서버가 있으면 여전히 막힌다)
 
 
 def videos():
