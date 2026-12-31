@@ -5,6 +5,7 @@
   "slug": "2026-12-04-ai-jobs", "date": "2026-12-04", "topic": "주제", "title": "유튜브 제목", "minutes": 8,
   "variant": { "…": "지시서의 JSON 그대로", "template_overrides": { "motion": "템플릿 때문에 바꾼 값만 (선택)" } },
   "template": { "url": "템플릿 링크 (있을 때만)", "aspects": ["structure", "pace"], "summary": "분석 요약 2줄" },
+  "motionzip": { "url": "MotionZip 링크 (고른 경우만)", "title": "이름", "summary": "무엇을 어떻게 옮겼는지" },
   "plan": { "summary": "한 줄 기획 (참고 자료가 있을 때)", "materials": [{ "name": "파일 이름·링크", "used": "어디에 어떻게 썼는지" }] },
   "presenter": { "name": "강사 이름", "poses": { "front": "presenter/front.png", "explain": "presenter/explain.png" }, "keyed": ["explain"] },
   "refs": [{ "url": "참조 영상", "learned": "배운 구성" }],
@@ -23,6 +24,19 @@
 `footage.clips` · `estimate` · `render` 는 도구가 채운다. 직접 만든 사진은 `footage.image: "images/a.png"`.
 사용자가 준 사진·영상: `materials.py image` → `footage.image`, `materials.py cut` → `footage.clips: [{"file": "user/x.mp4", "by": "사용자 제공"}]` (`query` 없이).
 `footage` 가 없으면 움직이는 그라데이션 배경. `graphic` 이 없으면 영상과 자막만. 8초가 넘는 영상 장면은 `count: 2`.
+
+## 모션그래픽 덮어쓰기 (`variant.motion_custom`)
+MotionZip 링크를 참조할 때 기본 스타일(`variant.motion`) 위에 덮어쓴다. 넣은 칸만 바뀐다. `check.py` 가 값을 검사한다.
+| 칸 | 값 |
+|---|---|
+| `bg` | 배경 그라데이션 어두운 색 3개 `["#101830", "#28104a", "#081020"]` |
+| `panel` | 글자 뒤 판 색 (어두운 색) |
+| `font` | `sans` · `serif` |
+| `enter` | 글자 등장: `pop` · `slam` · `slide` · `glitch` · `fadeup` |
+| `trans` | 챕터 전환: `wipe` · `slide` · `block` · `cut` · `fade` |
+| `effect` | 배경 움직임: `particles` · `grid` · `scan` · `shapes` · `rays` · `none` |
+
+장면 하나만 바꾸려면 장면에 `"motion": {"effect": "particles", "enter": "slam", "trans": "block"}` (이 세 칸만). 자동 선정이면 `motionzip` 은 `{"auto": true, "picks": [{"id", "title", "why"}], "summary"}`.
 
 ## 강사 (`presenter`)
 `tools/presenter.py` 가 `presenter` 칸(포즈 → PNG)을 채운다. `keyed` 는 배경이 투명한 포즈, 나머지는 둥근 사진 카드로 보인다. `move` 포즈(`presenter/move.webm`, `--move`)는 배경을 뺀 움직이는 강사 영상으로, 장면 길이만큼 반복해 겹친다 (`pip` 에서는 정지 포즈로 바뀐다).

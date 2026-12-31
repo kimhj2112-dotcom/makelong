@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from common import FPS, H, VIDEOS, W, ffmpeg, load_video, media, probe_duration, save_video
-from motion import STYLES, build
+from motion import build, style_of
 from narrate import SR, captions, scenes_audio
 
 GAP, LEAD, TAIL, SHOT = 0.35, 0.5, 2.5, 6.0
@@ -49,7 +49,7 @@ def footage(video, i):
 
 def background(video, i, dur):
     """ffmpeg 입력과 필터 → [bg]. 클립은 6초마다 컷을 바꿔 지루하지 않게."""
-    st = STYLES.get((video.get("variant") or {}).get("motion"), STYLES["neon"])
+    st = style_of(video.get("variant") or {})
     clips, img = footage(video, i)
     tone = f"eq={st['eq']},vignette=PI/5"
     if clips:
@@ -270,7 +270,8 @@ def main():
 
     t0 = time.time()
     if not a.stills:
-        say("내레이션 만드는 중", status="voice")
+        n = len(video["scenes"])
+        say("내레이션 만드는 중", status="voice", explain=f"장면 {n}개의 대본을 한 장면씩 목소리로 바꿉니다. 낱말마다 말하는 시각을 함께 받아 두었다가 자막을 말소리에 맞춰 띄우는 데 씁니다. 이미 만든 장면의 목소리는 다시 만들지 않습니다.")
     audio = scenes_audio(video, log=lambda m: print(m, flush=True))
     tl = timeline(video, audio)
     n = len(tl)
@@ -287,13 +288,13 @@ def main():
         save_video(video)
         print(f"스틸 {len(todo)}장 · 예상 길이 {stamp(tl[-1]['end'])}")
         return
-    say(f"장면 0/{n} 렌더", status="rendering")
+    say(f"장면 0/{n} 렌더", status="rendering", explain=f"장면 {n}개를 두 개씩 동시에 1920×1080 영상으로 그립니다. 실사 영상이나 움직이는 배경을 깔고, 모션그래픽과 자막을 그 위에 얹습니다. 예상 길이는 {stamp(tl[-1]['end'])}입니다.")
     done = 0
     with ThreadPoolExecutor(2) as ex:
         for _ in ex.map(lambda i: render_scene(video, tl, i, work), range(n)):
             done += 1
             say(f"장면 {done}/{n} 렌더")
-    say("소리 섞고 합치는 중")
+    say("소리 섞고 합치는 중", explain="내레이션이 나올 때 배경음악을 자동으로 낮추고, 챕터가 바뀌는 곳에 효과음을 넣습니다. 장면을 차례로 이어 붙인 뒤 소리 크기를 유튜브 기준(-14 LUFS)에 맞추고 자막 파일과 썸네일도 만듭니다.")
     mix(video, audio, tl, work)
     (work / "list.txt").write_text("".join(f"file s{i:03d}.mp4\n" for i in range(n)), encoding="utf-8")
     ffmpeg(["-f", "concat", "-i", "list.txt", "-f", "f32le", "-ar", SR, "-ac", 1, "-i", "audio.f32", "-map", "0:v", "-map", "1:a",

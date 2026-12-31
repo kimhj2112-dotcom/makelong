@@ -2,7 +2,7 @@
 import sys
 
 from common import SLUG_RE, VIDEOS, media, read_json
-from motion import BESIDE_PRESENTER, GRAPHICS
+from motion import BESIDE_PRESENTER, GRAPHICS, custom_problems, scene_motion_problems
 
 
 def problems(slug, stills=True):
@@ -14,6 +14,7 @@ def problems(slug, stills=True):
     bad = [f"'{k}' 가 비어 있습니다" for k in ("slug", "title", "date", "topic", "scenes", "variant") if not v.get(k)]
     if v.get("slug") != slug:
         bad.append("slug 가 폴더 이름과 다릅니다")
+    bad += custom_problems(v.get("variant") or {})
     poses = (v.get("presenter") or {}).get("poses") or {}
     for k, f in poses.items():
         if not (VIDEOS / slug / f).is_file():
@@ -21,6 +22,8 @@ def problems(slug, stills=True):
     for i, s in enumerate(v.get("scenes") or [], 1):
         if not (s.get("narration") or "").strip():
             bad.append(f"{i}번 장면: narration 이 없습니다")
+        if s.get("motion") is not None:
+            bad += [f"{i}번 장면: {x}" for x in scene_motion_problems(s["motion"])]
         g = s.get("graphic")
         if g:
             if g.get("type") not in GRAPHICS:

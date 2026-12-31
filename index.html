@@ -61,6 +61,10 @@
           <div class="pk-group">
             <h4>🎨 모션그래픽 <em>필수</em></h4>
             <div class="pk-cards mg-cards" id="pkMotion" role="radiogroup" aria-label="모션그래픽"></div>
+            <form class="linkrow mz-row" id="mzForm">
+              <input id="mzUrl" type="url" maxlength="500" placeholder="또는 MotionZip 링크 붙여넣기 (…:8765/p/…)" aria-label="MotionZip 링크">
+              <button class="btn">이 링크로</button>
+            </form>
           </div>
 
           <details class="pk-more" id="pkMore">
@@ -197,6 +201,7 @@
   </main>
   <div class="toast" id="toast" role="status"></div>
   <script src="assets/common.js"></script>
+  <script src="assets/how.js"></script>
   <script src="assets/voicepick.js"></script>
   <script src="assets/app.js"></script>
 </body>

@@ -5,6 +5,7 @@
 """
 import os
 import math
+import random
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -25,6 +26,63 @@ STYLES = {
     "cinema": {"bg": ("0x33231a", "0x5a3522", "0x17151a"), "font": "serif", "enter": "fadeup", "trans": "fade", "panel": "0E0B09", "eq": "saturation=0.85:contrast=1.06:brightness=-0.07"},
     "blueprint": {"bg": ("0x10306e", "0x175096", "0x0a1c4c"), "font": "sans", "enter": "slide", "trans": "slide", "panel": "071736", "eq": "saturation=0.7:brightness=-0.07"},
 }
+# variant.motion_custom — MotionZip 링크를 참조할 때 기본 스타일 위에 덮어쓰는 값 (지시서 Z 단계)
+ENTERS = ("pop", "slam", "slide", "glitch", "fadeup")
+TRANSITIONS = ("wipe", "slide", "block", "cut", "fade")
+EFFECTS = ("none", "particles", "grid", "scan", "shapes", "rays")
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
+MAX_BG_LUM = 110  # 글자가 흰색이라 배경은 이보다 어두워야 읽힌다
+
+
+def lum(c):
+    c = c.lstrip("#")
+    return (int(c[0:2], 16) * 299 + int(c[2:4], 16) * 587 + int(c[4:6], 16) * 114) / 1000
+
+
+def custom_problems(variant):
+    """motion_custom 검사 (check.py)."""
+    c = variant.get("motion_custom")
+    if c is None:
+        return []
+    if not isinstance(c, dict):
+        return ["variant.motion_custom 은 {} 형식이어야 합니다"]
+    bad = [f"variant.motion_custom 에 없는 칸: {k}" for k in c if k not in ("bg", "panel", "font", "enter", "trans", "effect")]
+    dark = lambda x: isinstance(x, str) and HEX.fullmatch(x) and lum(x) <= MAX_BG_LUM  # noqa: E731
+    if "bg" in c and not (isinstance(c["bg"], list) and len(c["bg"]) == 3 and all(dark(x) for x in c["bg"])):
+        bad.append(f"variant.motion_custom.bg 는 어두운 색 #rrggbb 3개여야 합니다 (밝기 {MAX_BG_LUM} 이하 — 흰 글자가 읽히게)")
+    if "panel" in c and not dark(c["panel"]):
+        bad.append("variant.motion_custom.panel 은 어두운 색 #rrggbb 여야 합니다")
+    for k, ok in (("font", tuple(FONTS)), ("enter", ENTERS), ("trans", TRANSITIONS), ("effect", EFFECTS)):
+        if k in c and c[k] not in ok:
+            bad.append(f"variant.motion_custom.{k} 는 {' · '.join(ok)} 중 하나입니다")
+    return bad
+
+
+def scene_variant(variant, scene):
+    """장면의 motion(enter · trans · effect)을 이 장면에만 덮어쓴다."""
+    m = scene.get("motion")
+    return {**variant, "motion_custom": {**(variant.get("motion_custom") or {}), **m}} if m and not scene_motion_problems(m) else variant
+
+
+def scene_motion_problems(m):
+    if not isinstance(m, dict) or any(k not in ("enter", "trans", "effect") for k in m):
+        return ["motion 에는 enter · trans · effect 만 넣습니다"]
+    return [x.replace("variant.motion_custom", "motion") for x in custom_problems({"motion_custom": m})]
+
+
+def style_of(variant):
+    """기본 스타일 + motion_custom. 잘못된 custom 은 통째로 무시한다."""
+    st = dict(STYLES.get(variant.get("motion"), STYLES["neon"]))
+    c = variant.get("motion_custom")
+    if c and not custom_problems(variant):
+        st.update({k: c[k] for k in ("font", "enter", "trans", "effect") if k in c})
+        if "bg" in c:
+            st["bg"] = tuple("0x" + x.lstrip("#") for x in c["bg"])
+        if "panel" in c:
+            st["panel"] = c["panel"].lstrip("#")
+    return st
+
+
 WHITE, YELLOW, SOFT = "FFFFFF", "FFD84D", "C9CBD6"
 
 
@@ -73,7 +131,7 @@ class Scene:
     def __init__(self, dur, variant):
         self.d = dur
         self.v = variant
-        self.st = STYLES.get(variant.get("motion"), STYLES["neon"])
+        self.st = style_of(variant)
         self.f = self.st["font"]
         self.a1, self.a2 = variant.get("accent", "#ff3d6e"), variant.get("accent2", "#7c5cff")
         self.ev = []
@@ -494,6 +552,37 @@ GRAPHICS = {  # 종류 → (함수, 꼭 있어야 하는 필드)
 BESIDE_PRESENTER = {"prompt", "board", "lower"}
 
 
+def effect(s, kind, seed):
+    """그래픽 뒤에 은은하게 깔리는 움직임 (motion_custom.effect)."""
+    rng = random.Random(seed)
+    d = s.d
+    ms = int(d * 1000)
+    if kind == "particles":  # 떠오르는 빛 알갱이
+        for k in range(36):
+            r, x, y, up = rng.randint(3, 11), rng.randint(0, W), rng.randint(150, H + 260), rng.randint(40, 95) * d
+            s.shape(s.rrect(0, 0, r * 2, r * 2, r), (s.a1, s.a2, WHITE)[k % 3], 0, alpha=rng.randint(0x50, 0xA0), layer=0, blur=rng.choice((0, 2, 5)),
+                    fx=f"\\move({x},{y},{x + rng.randint(-90, 90)},{y - up:.0f})\\fad(500,300)")
+    elif kind == "grid":  # 천천히 흐르는 모눈
+        path = " ".join([s.rrect(x, -120, 2, H + 240) for x in range(-120, W + 121, 120)] + [s.rrect(-120, y, W + 240, 2) for y in range(-120, H + 121, 120)])
+        s.shape(path, s.a1, 0, alpha=0xC8, layer=0, fx="\\move(0,0,60,60)")
+    elif kind == "scan":  # 홀로그램 주사선 + 내려오는 빛 띠
+        s.shape(" ".join(s.rrect(0, y, W, 2) for y in range(0, H, 9)), s.a1, 0, alpha=0xD4, layer=0, fx="")
+        t = 0.0
+        while t < d:
+            s.shape(s.rrect(0, 0, W, 90), s.a1, t, t + 3.2, alpha=0xC0, layer=0, blur=20, fx=f"\\move(0,-140,0,{H + 60})")
+            t += 3.6
+    elif kind == "shapes":  # 떠다니는 큰 도형
+        for k in range(7):
+            size, x, y = rng.randint(140, 420), rng.randint(-100, W - 100), rng.randint(-100, H - 100)
+            s.shape(s.rrect(0, 0, size, size, size / 2 if k % 2 else 36), s.a1 if k % 2 else s.a2, 0, alpha=0xC4, layer=0,
+                    fx=f"\\move({x},{y},{x + rng.randint(-160, 160)},{y + rng.randint(-120, 120)})\\t(0,{ms},\\frz{rng.choice((-1, 1)) * rng.randint(15, 60)})\\fad(500,300)")
+    elif kind == "rays":  # 비스듬히 지나가는 빛줄기 (넓은 흐림은 렌더가 몇 배 느려져서 옅게)
+        for k in range(3):
+            w, x = rng.randint(70, 180), rng.randint(-300, W)
+            s.shape(f"m 420 0 l {420 + w} 0 {w} {H} 0 {H}", s.a1 if k % 2 else s.a2, 0, alpha=0xC4, layer=0, blur=8,
+                    fx=f"\\move({x},0,{x + rng.choice((-1, 1)) * rng.randint(200, 460)},0)\\fad(600,300)")
+
+
 def transition(s, first, last, chapter):
     """장면 이음새 — 장(section)이 바뀔 때만 크게, 나머지는 짧은 컷."""
     kind = s.st["trans"]
@@ -537,11 +626,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 def build(scene, dur, variant, captions, first=False, last=False, new_section=False):
     """장면 하나 → ASS 전체 글."""
+    variant = scene_variant(variant, scene)
     s = Scene(dur, variant)
     g = scene.get("graphic") or {}
     side = (scene.get("presenter") or {}).get("mode") == "stage"
     if side:  # 강사가 오른쪽에 서 있다 → 그래픽은 왼쪽
         s.x0, s.x1 = 90, 1180
+    if s.st.get("effect"):
+        effect(s, s.st["effect"], f"{variant.get('seed', 7)}-{scene.get('narration', '')}")
     if g.get("type") in GRAPHICS:
         GRAPHICS[g["type"]][0](s, g)
     if variant.get("motion") == "cinema":

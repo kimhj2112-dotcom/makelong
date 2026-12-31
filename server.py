@@ -691,7 +691,7 @@ def prepare(b):
             v["eleven"] = eleven
         if cast and cast.get("virtual") and v.get("voice") not in ("bright_f", "warm_f"):  # AI 강사는 20대 여성 목소리
             v["voice"] = CAST_VOICE[cast["virtual"]["persona"]]
-        job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), mode="script" if script else "topic", topic=topic, minutes=minutes, refs=urls, refs_mode=refs_mode, variant=v,
+        job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), mode="script" if script else "topic", topic=topic, topic_auto=not topic, minutes=minutes, refs=urls, refs_mode=refs_mode, variant=v,
                       variant_labels={**variants.describe(v), **({"motion": motionzip.label(mz)} if mz else {})},
                       **({"motionzip": motionzip.brief(mz)} if mz else {}),
                       **({"template": tpl} if tpl else {}),

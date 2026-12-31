@@ -53,10 +53,11 @@ async function make(force = false) {
     const meta = script === null ? $("#meta").value.trim() : "";
     const j = await post("api/make", { meta, ...(script !== null && { script }), topic: $("#topic").value.trim(), refs: choice.refs === "pick" ? picked() : [], refs_mode: script !== null ? "none" : choice.refs,
       minutes: choice.minutes || 5, eleven: $("#eleven").checked, eleven_voice: voicePick.value(),
-      review: $("#review").checked, force, template, materials, presenter, variant: next ? Object.fromEntries(KINDS.map(([k]) => [k, pinned[k] || next[k]])) : {} });
+      review: $("#review").checked, force, template, motionzip: mz && (mz.auto ? { auto: true } : { url: mz.url }), materials, presenter, variant: next ? Object.fromEntries(KINDS.map(([k]) => [k, pinned[k] || next[k]])) : {} });
     if (script !== null && j.mode !== "script") toast("서버가 예전 버전이라 대본이 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요");
     else if (script !== null) { toast(`v${j.variant.version} 시작 · 내 대본 · ${j.variant_labels.motion}`); $("#script").value = ""; localStorage.removeItem("scriptDraft"); countScript(); }
     else toast(`v${j.variant.version} 시작${j.template ? ` · 템플릿(${j.template.kind_label})` : ""} · ${j.variant_labels.angle} · ${j.variant_labels.motion}`);
+    if (mz && !j.motionzip) toast("서버가 예전 버전이라 MotionZip 링크는 빠졌어요. 서버를 다시 켜 주세요");
     if (template && !j.template) toast("서버가 예전 버전이라 템플릿은 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요");
     if ((materials && !j.materials) || (presenter && !j.presenter)) toast("서버가 예전 버전이라 참고 자료·강사가 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요");
     else if (materials || presenter) resetInputs();
@@ -65,6 +66,7 @@ async function make(force = false) {
     if (voicePick.value() && !j.variant.eleven) toast("서버가 예전 버전이라 고른 목소리는 빠졌어요. 서버를 다시 켜 주세요");
     voicePick.clear();
     for (const k in pinned) delete pinned[k];
+    mz = null;
     Object.assign(choice, { minutes: null, refs: null }); // 다음 영상은 다시 고른다
     loadVariant();
   } catch (e) {
@@ -397,6 +399,40 @@ const REFS = [
   ["pick", "👆 직접 고르기", "후보를 찾아 보거나 링크를 넣어 3개까지 골라요", "좋아하는 채널의 영상 구성을 따르고 싶을 때"],
   ["none", "✏️ 참조 없이", "다른 영상을 보지 않고 웹 자료로 새로 구성해요", "남과 다른 구성을 원할 때 · 더 빨라요"],
 ];
+// ── MotionZip 에서 고르기 ── MotionZip 창을 열고, 거기서 「이걸로 선택」을 누르면 링크가 여기로 돌아온다
+let mz = null; // {url, title, cat, prompt, image} 또는 {auto: true, count}
+const mzCard = () => radio("motionzip", "pick", !!mz && !mz.auto, mz && !mz.auto
+  ? `<div class="mz">${mz.image ? `<img src="${esc(`${MZ_BASE}/${mz.image}`)}" alt="">` : `<div class="ph" aria-hidden="true">🎞️</div>`}<div><b>MotionZip · ${esc(mz.title)}</b><i>${esc(mz.cat)}</i><span class="pr">${esc(mz.prompt)}</span><small>다시 누르면 다른 것을 고를 수 있어요</small></div></div>`
+  : `<div class="mz"><div class="ph" aria-hidden="true">🎞️</div><div><b>MotionZip에서 고르기</b><span>MotionZip이 열려요. 마음에 드는 모션그래픽에서 <strong>이걸로 선택</strong>을 누르면 그 링크를 참조해 만들어요.</span><i>색 · 글자 움직임 · 장면 전환 · 배경 효과를 맞춰요</i></div></div>`, "wide mz-card")
+  + radio("motionzip", "auto", !!mz?.auto, `<div class="mz"><div class="ph" aria-hidden="true">🤖</div><div><b>MotionZip 자동 선정</b><span>대본을 쓴 뒤 MotionZip ${mz?.auto ? `${mz.count}개를` : "목록을"} 모두 읽고, 내용에 맞는 모션을 장면마다 알아서 골라요.</span><i>고른 것과 이유는 작업 과정 설명에 나와요</i></div></div>`, "wide mz-card");
+async function autoMotionZip() {
+  try {
+    mz = await api("api/motionzip?auto=1");
+    delete pinned.motion;
+    renderPicks();
+    $('#pkMotion [data-v="auto"]').focus();
+  } catch (e) { toast(e.status === 404 ? "서버가 예전 버전이에요. 서버를 다시 켜 주세요" : e.message); }
+}
+function openMotionZip() {
+  const w = window.open(`${MZ_BASE}/?pick=makelong&back=${encodeURIComponent(location.origin + location.pathname)}`, "motionzip");
+  if (w) w.focus(); else toast("팝업이 막혔어요. 이 사이트의 팝업을 허용해 주세요");
+}
+async function setMotionZip(url) {
+  try {
+    mz = await api(`api/motionzip?url=${encodeURIComponent(url)}`);
+    delete pinned.motion;
+    $("#mzUrl").value = "";
+    renderPicks();
+    $("#pkMotion").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "nearest" });
+    toast(`이 모션그래픽을 참조해서 만들어요: ${mz.title}`);
+  } catch (e) { toast(e.status === 404 ? "서버가 예전 버전이에요. 서버를 다시 켜 주세요" : e.message); }
+}
+window.addEventListener("message", (e) => {
+  if (e.origin !== MZ_BASE || e.data?.type !== "motionzip-pick" || typeof e.data.url !== "string") return;
+  e.source?.postMessage({ type: "motionzip-ok" }, e.origin); // 받았으니 그 창은 닫아도 된다
+  setMotionZip(e.data.url);
+});
+$("#mzForm").addEventListener("submit", (e) => { e.preventDefault(); const u = $("#mzUrl").value.trim(); if (u) setMotionZip(u); else openMotionZip(); });
 const MG_SAMPLE = ["AI가 바꾼", "일자리 3가지"];
 const radio = (k, id, on, html, extra = "") => `<button type="button" class="pk ${on ? "on" : ""} ${extra}" role="radio" aria-checked="${on}" data-k="${k}" data-v="${esc(String(id))}">${html}</button>`;
 const rec = (k, id) => !pinned[k] && next && next[k] === id ? `<span class="rec-tag">추천</span>` : "";
@@ -414,7 +450,7 @@ function renderPicks() {
   $("#pkRefs").innerHTML = REFS.map(([id, t, d, ex]) => radio("refs", id, choice.refs === id, `<b>${t}</b><span>${d}</span><i>${ex}</i>`)).join("");
   $("#refBox").hidden = choice.refs !== "pick";
   const mv = pinned.motion;
-  $("#pkMotion").innerHTML = Object.entries(catalog.motion).map(([id, o]) => radio("motion", id, mv === id,
+  $("#pkMotion").innerHTML = mzCard() + Object.entries(catalog.motion).map(([id, o]) => radio("motion", id, mv === id,
     `<div class="mg mg-${id}" style="--a:${o.palette[0]};--b:${o.palette[1]}" aria-hidden="true"><span>${MG_SAMPLE[0]}</span><strong>${MG_SAMPLE[1]}</strong><em></em></div>
      <b>${esc(o.label)}${rec("motion", id)}</b><span>${esc(o.desc)}</span><i>어울림: ${esc(o.example || "")}</i>`, "mg-card")).join("");
   const cur = (k) => pinned[k] || next[k];
@@ -435,7 +471,7 @@ function missing() {
   if (mode !== "script" && !choice.minutes) need.push("제작 길이");
   if (mode !== "script" && !choice.refs) need.push("참조 영상");
   else if (mode !== "script" && choice.refs === "pick" && !picked().length) need.push("참조할 영상(하나 이상)");
-  if (!pinned.motion) need.push("모션그래픽");
+  if (!pinned.motion && !mz) need.push("모션그래픽");
   if (mode === "script" && scriptText().length < 100) need.push("대본(100자 이상)");
   return need;
 }
@@ -459,6 +495,8 @@ $("#variant").addEventListener("click", (e) => {
   const b = e.target.closest(".pk[data-k]");
   if (!b) return;
   const { k, v } = b.dataset;
+  if (k === "motionzip") return v === "auto" ? autoMotionZip() : openMotionZip();
+  if (k === "motion") mz = null; // 둘 중 하나만
   if (k === "minutes") { if (v !== "auto") choice.minutes = +v; }
   else if (k === "refs") {
     choice.refs = v;
@@ -512,7 +550,7 @@ $("#addForm").addEventListener("submit", (e) => {
 
 // ── 진행 상황 ── 준비와 렌더를 하나의 막대로 보여 준다
 const FLOW = [...STEPS.slice(0, -1), "voice", "rendering", "done"];
-function jobHtml(j) {
+function jobHtml(j, all) {
   const at = j.kind === "render" && j.status === "queued" ? FLOW.indexOf("voice") : j.status === "ready" ? FLOW.indexOf("footage") + 1 : FLOW.indexOf(j.status);
   const wait = j.status === "ready" && !j.auto, bad = j.stale || j.status === "failed";
   const sub = j.stale ? (j.kind === "render" ? "서버가 꺼지면서 멈췄어요" : "에이전트가 멈췄어요. Paseo 앱에서 확인해 주세요")
@@ -520,8 +558,8 @@ function jobHtml(j) {
   const note = j.progress || (j.log || []).at(-1) || "";
   const btn = j.slug && (wait || (j.kind === "render" && bad))
     ? `<span class="go" style="margin:0"><a class="btn" href="video.html?slug=${encodeURIComponent(j.slug)}">살펴보기</a><button class="btn primary" data-render="${esc(j.slug)}">영상 생성</button></span>` : cancelBtn(j);
-  return `<div class="job ${bad ? "failed" : wait ? "done" : "active"}"><span class="pulse"></span><div><div class="t">${esc(j.topic || (j.mode === "script" ? "내 대본으로 만드는 중" : "주제 자동 선정 중"))}${j.template ? `<a class="chip ok" href="${esc(j.template.url)}" target="_blank" rel="noopener">🎞️ 템플릿 · ${esc(j.template.kind_label)}</a>` : ""}${j.materials ? `<span class="chip ok">📎 자료 ${j.materials.files + j.materials.links}${j.materials.brief ? " · 요청" : ""}</span>` : ""}${j.presenter ? `<span class="chip ok">🎓 ${j.presenter.virtual ? "AI 강사" : "강사"}${j.presenter.name ? ` · ${esc(j.presenter.name)}` : ""}</span>` : ""}</div>
-    <div class="s">${esc(sub)}${note ? ` · ${esc(note)}` : ""}</div><div class="steps-bar">${FLOW.slice(1).map((_, i) => `<i class="${i < at ? "on" : ""}"></i>`).join("")}</div></div>${btn}</div>`;
+  return `<div class="job ${bad ? "failed" : wait ? "done" : "active"}"><span class="pulse"></span><div><div class="t">${esc(j.topic || (j.mode === "script" ? "내 대본으로 만드는 중" : "주제 자동 선정 중"))}${j.template ? `<a class="chip ok" href="${esc(j.template.url)}" target="_blank" rel="noopener">🎞️ 템플릿 · ${esc(j.template.kind_label)}</a>` : ""}${j.motionzip?.auto ? mzLinks(j.motionzip) || `<span class="chip ok">🤖 MotionZip 자동 선정</span>` : j.motionzip ? `<a class="chip ok" href="${esc(j.motionzip.url)}" target="_blank" rel="noopener">🎨 MotionZip · ${esc(j.motionzip.title)}</a>` : ""}${j.materials ? `<span class="chip ok">📎 자료 ${j.materials.files + j.materials.links}${j.materials.brief ? " · 요청" : ""}</span>` : ""}${j.presenter ? `<span class="chip ok">🎓 ${j.presenter.virtual ? "AI 강사" : "강사"}${j.presenter.name ? ` · ${esc(j.presenter.name)}` : ""}</span>` : ""}</div>
+    <div class="s">${esc(sub)}${note ? ` · ${esc(note)}` : ""}</div><div class="steps-bar">${FLOW.slice(1).map((_, i) => `<i class="${i < at ? "on" : ""}"></i>`).join("")}</div></div>${btn}${howHtml(howJoin(j, all), Math.max(0, at - 1))}</div>`;
 }
 
 async function loadJobs() {
@@ -532,7 +570,8 @@ async function loadJobs() {
     const latest = new Map(); // 같은 영상은 가장 최근 작업만
     for (const j of jobs) { const k = j.slug || j.id; if (!latest.has(k)) latest.set(k, j); }
     const show = [...latest.values()].filter((j) => j.status !== "done" && (isActive(j) || j.status === "ready" || Date.now() - new Date(j.updated || j.created) < 864e5));
-    $("#jobs").innerHTML = show.map(jobHtml).join("");
+    const html = show.map((j) => jobHtml(j, jobs)).join("");
+    if (html !== loadJobs.html) $("#jobs").innerHTML = loadJobs.html = html; // 바뀐 것이 있을 때만 다시 그린다 (읽는 중에 흔들리지 않게)
     const busy = jobs.some(isActive);
     if (busy) wait = 4000;
     $("#btnMake").classList.toggle("busy", busy);
@@ -561,5 +600,10 @@ async function loadVideos() {
     : `<video src="${esc(top.video)}" poster="${esc(top.thumb)}" muted autoplay loop playsinline aria-label="${esc(top.title)}"></video>`;
 }
 loadVideos().catch(() => {});
-loadVariant().catch(() => {});
+loadVariant().catch(() => {}).then(() => { // MotionZip 창이 이 창을 못 찾으면 주소 뒤에 붙여 돌아온다
+  const m = location.hash.match(/^#mz=(.+)/);
+  if (!m) return;
+  history.replaceState(null, "", location.pathname);
+  try { setMotionZip(decodeURIComponent(m[1])); } catch { /* 깨진 주소 */ }
+});
 loadJobs();

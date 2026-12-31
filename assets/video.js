@@ -60,7 +60,11 @@ async function load() {
   const link = (u, t) => /^https?:\/\//.test(u || "") ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t || u)}</a>` : esc(t || u || "");
   const row = (k, x) => x ? `<dt>${k}</dt><dd class="sources">${x}</dd>` : "";
   const clips = v.scenes.flatMap((s) => s.footage?.clips || []);
-  $("#info").innerHTML = `<h4>제작 기록</h4><dl class="kv">
+  const all = (await api("api/jobs").catch(() => ({ jobs: [] }))).jobs;
+  const job = all.find((x) => x.slug === slug && x.kind === "render") || all.find((x) => x.slug === slug && x.kind === "prepare");
+  const joined = job && howJoin(job, all);
+  $("#info").innerHTML = `<h4>제작 기록</h4>${joined?.guide?.length ? howHtml(joined, d.final ? HOW_FLOW.length : HOW_FLOW.indexOf("voice"), { open: false, ended: d.final }) : ""}<dl class="kv">
+    ${row("MotionZip 참조", v.motionzip ? `${(v.motionzip.picks || []).map((p) => `${link(`${MZ_BASE}/p/${encodeURIComponent(p.id)}`, p.title)} → ${esc(p.why || "")}<br>`).join("") || `${link(v.motionzip.url, v.motionzip.title)}<br>`}${esc(v.motionzip.summary || "")}` : "")}
     ${row("한 줄 기획", esc(v.plan?.summary || ""))}
     ${row("쓴 참고 자료", (v.plan?.materials || []).map((m) => `${link(m.name)} → ${esc(m.used || "")}`).join("<br>"))}
     ${row("강사", v.presenter?.poses ? `${esc(v.presenter.name || "")}<div class="poses">${Object.entries(v.presenter.poses).map(([k, f]) => /^presenter\/[\w-]+\.png$/.test(f) ? `<figure><img src="${base}${esc(f)}${bust}" alt="${esc(k)} 포즈" loading="lazy"><figcaption>${esc(k)}</figcaption></figure>` : "").join("")}</div>
