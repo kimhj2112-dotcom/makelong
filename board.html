@@ -36,7 +36,7 @@
     <section class="tab" data-panel="0">
       <div class="auto-box" id="autoBox" hidden>
         <h2>✨ 새 보드 — 대본부터 넣기</h2>
-        <p class="hint">대본(또는 이야기)을 붙여 넣고 누르면 Claude 가 <b>제목 · 공통 스타일 · 길이 · 화면 비율 · 일반 영상/뮤직비디오 · 샷리스트(인물 · 배경 · 소품) · 장면표</b>를 골라 채우고 <b>덩어리 모션</b>까지 만들어요. 크레딧은 쓰지 않아요 — 끝나면 ③ 덩어리 모션 탭이 열려요.</p>
+        <p class="hint">대본(또는 이야기)을 붙여 넣고 누르면 Claude 가 <b>제목 · 공통 스타일 · 길이 · 화면 비율 · 일반 영상/뮤직비디오 · 샷리스트(인물 → 소품 → 배경) · 장면표</b>를 골라 채우고 <b>덩어리 모션</b>까지 만들어요. 「샷리스트 그림까지」를 켜면 대본에 나오는 사람마다 <b>얼굴 → 얼굴 없는 정면 전신 → 뒷모습</b>을 먼저 그리고, 이어서 <b>소품 → 배경</b>을 그려요. 끝나면 ③ 덩어리 모션 탭이 열려요.</p>
         <textarea id="aText" rows="8" maxlength="8000" placeholder="예: 해질녘 눈 오기 전의 서울 도심. 텅 빈 보도에 찬바람이 불어 마른 잎이 굴러간다.&#10;멀리서 긴 머리의 여자가 걸어 들어온다 …&#10;(한 줄에 한 장면이어도, 이야기 글이어도 돼요)"></textarea>
         <div class="f-opts">
           <label><small>전체 길이(초)</small><input id="aSec" type="number" min="10" max="600" step="5" placeholder="자동"></label>
@@ -44,11 +44,12 @@
           <label><small>만들 것</small><select id="aMode"><option value="">자동</option><option value="film">일반 영상</option><option value="mv">뮤직비디오</option></select></label>
           <label class="grow"><small>덧붙일 요청 (선택)</small><input id="aNote" maxlength="1000" placeholder="예: 따뜻한 필름 톤, 마지막은 웃으며 끝나게"></label>
         </div>
-        <div class="actions"><button class="icon-btn big" id="btnAuto"><span class="ic" aria-hidden="true">✨</span><b>이 대본으로 자동 준비</b><small>샷리스트 · 스타일 · 장면표 → 덩어리 모션 · 크레딧 안 씀</small></button></div>
+        <label class="ok"><input type="checkbox" id="aImages"> 🍌 샷리스트 그림까지 만들기 — 구글 Flow 사용을 허락합니다 <small>(인물 → 소품 → 배경 · Nano Banana 3 · 그림이 많으면 오래 걸려요 · 충전 · 구독은 하지 않음)</small></label>
+        <div class="actions"><button class="icon-btn big" id="btnAuto"><span class="ic" aria-hidden="true">✨</span><b>이 대본으로 자동 준비</b><small>샷리스트(인물 → 소품 → 배경) → 장면표 → 덩어리 모션</small></button></div>
         <p class="hint" id="aJob" aria-live="polite"></p>
         <p class="hint">직접 하나씩 고르고 싶으면 아래 칸을 쓰세요.</p>
       </div>
-      <p class="hint">대본을 쓰기 <b>전에</b> 줄거리를 적고 등장인물 · 배경 · 소품의 참고 샷을 정해요. 인물은 <b>얼굴 · 정면 · 뒷면</b>, 배경은 <b>전경 · 눈높이 · 디테일</b>, 소품은 <b>정면 · 45도 · 디테일</b>. 샷마다 프롬프트가 저절로 만들어지고, <b>🍌 Nano Banana 3로 그림 만들기</b>를 누르면 구글 Flow 에서 참고 그림까지 만들어 넣어요.</p>
+      <p class="hint">대본을 쓰기 <b>전에</b> 줄거리를 적고 등장인물 → 소품 → 배경 순서로 참고 샷을 정해요. 인물은 <b>얼굴 · 얼굴 없는 정면 전신 · 뒷모습</b>, 소품은 <b>정면 · 45도 · 디테일</b>, 배경은 <b>전경 · 눈높이 · 디테일</b>. 샷마다 프롬프트가 저절로 만들어지고, <b>🍌 Nano Banana 3로 그림 만들기</b>를 누르면 구글 Flow 에서 참고 그림까지 만들어 넣어요.</p>
       <div class="form">
         <label><small>샷리스트</small><select id="sPick" aria-label="만든 샷리스트 열기"><option value="">+ 새 샷리스트</option></select></label>
         <label><small>제목</small><input id="sTitle" maxlength="60" placeholder="예: 비 오는 날의 고백"></label>
@@ -57,11 +58,11 @@
         <label class="full"><small>핀터레스트 참고 영상 (한 줄에 하나 · 선택 — Nano Banana 3 가 자세 · 구도 · 빛만 참고)</small><textarea id="sPins" rows="2" placeholder="https://www.pinterest.com/pin/…&#10;https://pin.it/…"></textarea></label>
       </div>
       <div class="s-add" role="group" aria-label="샷리스트에 추가">
-        <button class="icon-btn" data-add="character" title="등장인물 — 얼굴 · 정면 · 뒷면 샷"><span class="ic" aria-hidden="true">👤</span><b>인물</b><small>얼굴 · 정면 · 뒷면</small></button>
-        <button class="icon-btn" data-add="place" title="배경이 되는 곳 — 전경 · 눈높이 · 디테일 샷"><span class="ic" aria-hidden="true">🏞</span><b>배경</b><small>전경 · 눈높이 · 디테일</small></button>
+        <button class="icon-btn" data-add="character" title="등장인물 — 얼굴 · 얼굴 없는 정면 전신 · 뒷모습 샷"><span class="ic" aria-hidden="true">👤</span><b>인물</b><small>얼굴 · 얼굴 없는 정면 · 뒷모습</small></button>
         <button class="icon-btn" data-add="prop" title="소품 — 정면 · 45도 · 디테일 샷"><span class="ic" aria-hidden="true">🧸</span><b>소품</b><small>정면 · 45도 · 디테일</small></button>
-        <button class="icon-btn alt" id="sFill" title="줄거리를 읽고 Claude 가 인물 · 배경 · 소품을 채워요 (Paseo · 크레딧 안 씀)"><span class="ic" aria-hidden="true">✨</span><b>Claude로 채우기</b><small>줄거리 → 항목</small></button>
-        <button class="icon-btn alt" id="sImages" title="구글 Flow · Nano Banana 3 로 그림이 없는 샷을 만들어 넣어요 (Flow 크레딧)"><span class="ic" aria-hidden="true">🍌</span><b>Nano Banana 3로 그림</b><small>구글 Flow · 빈 샷만</small></button>
+        <button class="icon-btn" data-add="place" title="배경이 되는 곳 — 전경 · 눈높이 · 디테일 샷"><span class="ic" aria-hidden="true">🏞</span><b>배경</b><small>전경 · 눈높이 · 디테일</small></button>
+        <button class="icon-btn alt" id="sFill" title="줄거리를 읽고 Claude 가 인물 · 소품 · 배경을 채워요 (Paseo · 크레딧 안 씀)"><span class="ic" aria-hidden="true">✨</span><b>Claude로 채우기</b><small>줄거리 → 항목</small></button>
+        <button class="icon-btn alt" id="sImages" title="구글 Flow · Nano Banana 3 로 그림이 없는 샷을 만들어 넣어요 (Flow 크레딧)"><span class="ic" aria-hidden="true">🍌</span><b>Nano Banana 3로 그림</b><small>인물 → 소품 → 배경 · 빈 샷만</small></button>
       </div>
       <label class="ok s-ok"><input type="checkbox" id="sOk"> 구글 Flow 크레딧 사용을 허락합니다 <small>(🍌 · 🎬 · 🎵 · 채팅 — 충전 · 구독 · 요금제 변경은 하지 않음)</small></label>
       <p class="hint" id="sCost"></p>

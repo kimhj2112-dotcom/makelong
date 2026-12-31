@@ -513,15 +513,17 @@ async function init() {
       scriptJob = j.id; toast("Claude가 줄거리와 샷리스트로 대본을 쓰는 중 — 끝나면 장면표가 열려요"); loadJobs();
     } catch (err) { toast(err.message); }
   };
+  $("#aImages").checked = localStorage.getItem("makelong.autoImages") === "1";
+  $("#aImages").onchange = () => localStorage.setItem("makelong.autoImages", $("#aImages").checked ? "1" : "0");
   $("#btnAuto").onclick = async (e) => {
     ripple(e);
     const text = $("#aText").value.trim();
     if (text.length < 10) return toast("대본(또는 이야기)을 한두 줄 이상 붙여 넣어 주세요");
     if (autoJob) return toast("자동 준비가 이미 돌고 있어요 — 아래 진행 상황");
     try {
-      const j = await post("/api/board/auto", { text, seconds: +$("#aSec").value || null, aspect: $("#aAspect").value, mode: $("#aMode").value, note: $("#aNote").value });
+      const j = await post("/api/board/auto", { text, seconds: +$("#aSec").value || null, aspect: $("#aAspect").value, mode: $("#aMode").value, note: $("#aNote").value, images: $("#aImages").checked });
       autoJob = j.id; localStorage.setItem("ml-auto-job", j.id);
-      toast("Claude 가 샷리스트 · 스타일 · 장면표를 고르고 덩어리 모션까지 만드는 중 — 끝나면 ③ 탭이 열려요"); loadJobs();
+      toast($("#aImages").checked ? "샷리스트를 채우고 인물 → 소품 → 배경 그림을 그린 뒤 장면표 · 덩어리 모션까지 만드는 중 — 끝나면 ③ 탭이 열려요" : "Claude 가 샷리스트 · 스타일 · 장면표를 고르고 덩어리 모션까지 만드는 중 — 끝나면 ③ 탭이 열려요"); loadJobs();
     } catch (err) { toast(err.message); }
   };
   autoJob = localStorage.getItem("ml-auto-job") || "";  // 창을 닫았다 열어도 이어서 지켜본다

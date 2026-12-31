@@ -29,7 +29,7 @@
   POST /api/board/daily {slug, on, mode, confirm, consent} — 🆓 날마다 무료 크레딧으로 만들기
   POST /api/job/cancel {id} — ⏹ 작업 취소 (에이전트 멈춤 · 렌더 끄기)
   GET  /api/boards · /api/board?slug= · /api/board/options · /api/shotlists · /api/shotlist?slug= · /api/shotlist/options
-  POST /api/shotlist/new|add|save   샷리스트 (대본 전 인물 · 배경 · 소품)      POST /api/shotlist/fill {"slug"}  Claude 가 줄거리에서 채움
+  POST /api/shotlist/new|add|save   샷리스트 (대본 전 인물 · 소품 · 배경)      POST /api/shotlist/fill {"slug"}  Claude 가 줄거리에서 채움
   POST /api/shotlist/images {"slug", "pins"?}   구글 Flow · Nano Banana 3 로 샷 참고 그림
   POST /api/board/script {"shotlist", "seconds", "aspect", "mode", "note"}   Claude 가 줄거리 + 샷리스트로 대본(장면 글) → 장면표
   POST /api/board/new|save|refine|blockout|animatic|join   장면표 · 덩어리 모션 (higsmake 와 같음)
@@ -1044,7 +1044,8 @@ def board_script(b):
 
 
 def board_auto(b):
-    """✨ 대본 하나로 자동 준비 — 샷리스트(인물 · 배경 · 소품) · 스타일 · 길이 · 비율 · 장면표를 Claude 가 고르고 덩어리 모션까지 (크레딧 안 씀)."""
+    """✨ 대본 하나로 자동 준비 — 샷리스트(인물 → 소품 → 배경) · 스타일 · 길이 · 비율 · 장면표를 Claude 가 고르고 덩어리 모션까지.
+    images 를 켰을 때만 구글 Flow 로 샷리스트 그림도 만든다 (사용자가 화면에서 체크)."""
     text = str(b.get("text") or "").strip()[:8000]
     if len(text) < 10:
         return 400, {"error": "대본(또는 이야기)을 한두 줄 이상 적어 주세요"}
@@ -1060,13 +1061,21 @@ def board_auto(b):
     aspect = b.get("aspect") if b.get("aspect") in boardtool.ASPECTS else ""
     mode = b.get("mode") if b.get("mode") in boardtool.MODES else ""
     safe = lambda x: str(x or "").replace('"', "'").replace("`", "'")  # noqa: E731
+    images = b.get("images") is True
+    pics = "만들지 않는다 (사용자가 켜지 않음) — 이 단계는 건너뛴다."
+    if images:
+        folder = shottool.path_of(sl["slug"]).resolve().as_posix()
+        pics = (ROOT / "prompts" / "board_auto_images.md").read_text(encoding="utf-8").replace("{{FLOW_BROWSER}}", flow_browser(sl["slug"], folder))
     return launch("board-auto", "board_auto.md",
-                  {"SHOTS": sl["slug"], "TITLE": safe(title), "SCRIPT": text,
+                  {"IMAGES": pics,
+                   "CREDIT": "**구글 Flow 는 2-1 단계의 샷리스트 그림(이미지)에만 쓴다** — 사용자가 허락했다. 영상 생성 · 다른 영상 앱 · 유료 API · 충전 · 구독은 금지." if images
+                   else "**크레딧 · 결제가 드는 일은 하지 않는다** (글 · 이 PC 의 무료 도구만 — 이미지 생성 · 구글 Flow · 다른 영상 앱 · 유료 API 금지).",
+                   "SHOTS": sl["slug"], "TITLE": safe(title), "SCRIPT": text,
                    "SECONDS": f"{sec:g}초 (사용자가 정함)" if sec else "자동 — 대본 분량에 맞게 고른다 (보통 30~180초)",
                    "ASPECT": f"{aspect} (사용자가 정함)" if aspect else "자동 — 대본에 맞게 16:9 · 9:16 · 1:1 중 고른다",
                    "MODE": f"{boardtool.MODES[mode]} (사용자가 정함)" if mode else "자동 — 노래 · 춤 · 가사 이야기면 뮤직비디오, 아니면 일반 영상",
                    "NOTE": safe(b.get("note")).strip()[:1000] or "(없음)"},
-                  f"보드 자동 준비 · {title[:30]}", {"shotlist": sl["slug"], "topic": title})
+                  f"보드 자동 준비 · {title[:30]}", {"shotlist": sl["slug"], "topic": title, "images": images})
 
 
 def shotlist_launch(step, b):
@@ -1074,12 +1083,14 @@ def shotlist_launch(step, b):
     rep = {"SLUG": sl["slug"], "TITLE": (sl.get("title") or sl["slug"]).replace("`", "")}
     if step == "fill":
         if not (sl.get("story") or "").strip():
-            return 400, {"error": "먼저 「줄거리」 칸에 한두 줄 적어 주세요 — Claude 가 거기서 인물·배경·소품을 골라요"}
+            return 400, {"error": "먼저 「줄거리」 칸에 한두 줄 적어 주세요 — Claude 가 거기서 인물·소품·배경을 골라요"}
         rep.update(STORY=sl["story"], STYLE=sl.get("style") or "(없음)", LIST=shottool.to_md(sl, prompts=False))
         return launch("shotlist-fill", "shotlist_fill.md", rep, f"샷리스트 채우기 · {sl.get('title', '')[:30]}",
                       {"shotlist": sl["slug"], "topic": sl.get("title") or sl["slug"]})
     if not sl["items"]:
-        return 400, {"error": "먼저 인물 · 배경 · 소품을 넣어 주세요"}
+        return 400, {"error": "먼저 인물 · 소품 · 배경을 넣어 주세요"}
+    if any(j.get("kind") == "board-auto" and j.get("images") and j.get("shotlist") == sl["slug"] and j["status"] in ACTIVE and not j.get("stale") for j in jobs()):
+        return 409, {"error": "자동 준비가 이 샷리스트의 그림을 이미 만들고 있어요 — 끝난 뒤 빈 샷만 다시 만들어 주세요"}
     if b.get("confirm") is not True:
         return 400, {"error": "구글 Flow 크레딧을 쓰는 단계예요 — 「Flow 크레딧 사용을 허락합니다」에 체크해 주세요"}
     pins = [u.strip() for u in b.get("pins") or [] if isinstance(u, str) and boardtool.PIN_RE.match(u.strip())][:boardtool.MAX_PINS]

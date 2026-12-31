@@ -1,10 +1,10 @@
-// 샷리스트 (장면 보드 ⓪ 탭) — 대본 전에 줄거리 · 인물(얼굴·정면·뒷면) · 배경 · 소품 참고 샷 · 🍌 Nano Banana 3 그림 (구글 Flow)
+// 샷리스트 (장면 보드 ⓪ 탭) — 대본 전에 줄거리 · 인물(얼굴·얼굴 없는 정면·뒷모습) → 소품 → 배경 참고 샷 · 🍌 Nano Banana 3 그림 (구글 Flow)
 let S = null;          // 지금 샷리스트 (shotlist.json)
 let SOPT = null;       // /api/shotlist/options
 let sDirty = false;
 let sTimer = 0;
 let sFillJob = "";
-const KIND_ORDER = ["character", "place", "prop"];
+const KIND_ORDER = ["character", "prop", "place"];
 
 function shotsUrl(f, at) { return f ? `${f}?v=${encodeURIComponent(at || "")}` : ""; }
 
@@ -48,7 +48,7 @@ function renderShots() {
     if (!its.length) return "";
     const k = SOPT.kinds[kind];
     return `<section class="s-group"><h3>${k.icon} ${k.label} <small>${its.length}</small></h3>${its.map(itemCard).join("")}</section>`;
-  }).join("") || `<p class="hint">아직 비었어요 — 👤 인물 · 🏞 배경 · 🧸 소품 아이콘을 눌러 추가하거나, 줄거리를 적고 ✨ Claude로 채우기.</p>`;
+  }).join("") || `<p class="hint">아직 비었어요 — 👤 인물 · 🧸 소품 · 🏞 배경 아이콘을 눌러 추가하거나, 줄거리를 적고 ✨ Claude로 채우기.</p>`;
   sState();
   const empty = S.items.filter((it) => it.name || it.desc).reduce((a, it) => a + it.shots.filter((s) => !s.file).length, 0);
   $("#sCost").textContent = empty ? `🍌 그림이 없는 샷 ${empty}개 → Nano Banana 3 로 ${empty}장 (구글 Flow 공식 단가 표에 이미지 크레딧이 없어요 — Flow 화면 표시를 확인 · 하루 무료 50 크레딧과 별도 한도)` : "";
@@ -59,7 +59,7 @@ function sState(msg) {
   const c = (k) => S.items.filter((x) => x.kind === k).length;
   const refs = S.items.reduce((a, it) => a + it.shots.filter((s) => s.file).length, 0);
   const shots = S.items.reduce((a, it) => a + it.shots.length, 0);
-  $("#sState").textContent = msg || `인물 ${c("character")} · 배경 ${c("place")} · 소품 ${c("prop")} · 샷 ${shots}개 (참고 그림 ${refs})${sDirty ? " · 저장 전" : " · 저장됨"}`;
+  $("#sState").textContent = msg || `인물 ${c("character")} · 소품 ${c("prop")} · 배경 ${c("place")} · 샷 ${shots}개 (참고 그림 ${refs})${sDirty ? " · 저장 전" : " · 저장됨"}`;
 }
 
 function collectShots() {
@@ -104,7 +104,7 @@ function soon() { sDirty = true; sState(); clearTimeout(sTimer); sTimer = setTim
 async function loadShotList() {
   const { shotlists } = await api("/api/shotlists");
   $("#sPick").innerHTML = `<option value="">+ 새 샷리스트</option>` + shotlists.map((x) =>
-    `<option value="${x.slug}">${esc(x.title || x.slug)} · 👤${x.character} 🏞${x.place} 🧸${x.prop}</option>`).join("");
+    `<option value="${x.slug}">${esc(x.title || x.slug)} · 👤${x.character} 🧸${x.prop} 🏞${x.place}</option>`).join("");
   if (S) $("#sPick").value = S.slug;
 }
 
@@ -127,9 +127,9 @@ function shotsMd() {
 function renderShotLink() {
   const el = $("#shotLink"); if (!el) return;
   const slug = (B && B.shotlist) || (S && S.slug);
-  if (!slug) { el.innerHTML = `<button class="icon-btn sm" data-goshots title="대본 전에 인물 · 배경 · 소품 샷리스트부터"><span class="ic" aria-hidden="true">📸</span><b>샷리스트 먼저 만들기</b><small>인물 얼굴·정면·뒷면 · 배경 · 소품</small></button>`; return; }
+  if (!slug) { el.innerHTML = `<button class="icon-btn sm" data-goshots title="대본 전에 인물 · 소품 · 배경 샷리스트부터"><span class="ic" aria-hidden="true">📸</span><b>샷리스트 먼저 만들기</b><small>인물 얼굴·얼굴 없는 정면·뒷모습 · 소품 · 배경</small></button>`; return; }
   const t = S && S.slug === slug ? S.title : slug;
-  const n = S && S.slug === slug ? ` · 인물 ${S.items.filter((x) => x.kind === "character").length} · 배경 ${S.items.filter((x) => x.kind === "place").length} · 소품 ${S.items.filter((x) => x.kind === "prop").length}` : "";
+  const n = S && S.slug === slug ? ` · 인물 ${S.items.filter((x) => x.kind === "character").length} · 소품 ${S.items.filter((x) => x.kind === "prop").length} · 배경 ${S.items.filter((x) => x.kind === "place").length}` : "";
   el.innerHTML = `<button class="icon-btn sm" data-goshots title="샷리스트 보기 · 고치기"><span class="ic" aria-hidden="true">📸</span><b>샷리스트 「${esc(t)}」</b><small>${B && B.shotlist ? "이 보드에 이어짐" : "새 장면표에 이어져요"}${n}</small></button>`;
 }
 
@@ -169,7 +169,7 @@ async function initShots() {
     try {
       await ensureShots(); await saveShots();
       const j = await post("/api/shotlist/fill", { slug: S.slug });
-      sFillJob = j.id; toast("Claude가 줄거리를 읽고 인물 · 배경 · 소품을 채우는 중"); watchFill();
+      sFillJob = j.id; toast("Claude가 줄거리를 읽고 인물 · 소품 · 배경을 채우는 중"); watchFill();
     } catch (err) { toast(err.message); }
   };
   const pinKey = () => `makelong.shotPins.${S ? S.slug : ""}`;
@@ -181,7 +181,7 @@ async function initShots() {
     if (!$("#sOk").checked) return toast("「구글 Flow 크레딧 사용을 허락합니다」에 체크해 주세요");
     try {
       await ensureShots(); await saveShots();
-      if (!S.items.length) return toast("먼저 👤 인물 · 🏞 배경 · 🧸 소품을 넣어 주세요");
+      if (!S.items.length) return toast("먼저 👤 인물 · 🧸 소품 · 🏞 배경을 넣어 주세요");
       localStorage.setItem(pinKey(), $("#sPins").value);
       const j = await post("/api/shotlist/images", { slug: S.slug, confirm: true, pins: $("#sPins").value.split(/\s+/).filter(Boolean) });
       sFillJob = j.id; toast("구글 Flow · Nano Banana 3 로 빈 샷의 그림을 만드는 중"); watchFill();

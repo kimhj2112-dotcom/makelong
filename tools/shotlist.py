@@ -1,8 +1,8 @@
 """샷리스트 — 대본(장면 글)을 쓰기 전에 등장인물 · 배경 · 소품의 참고 샷을 먼저 정한다.
 
-  인물 👤 → 얼굴(정면 클로즈업) · 정면(전신) · 뒷면(전신)
-  배경 🏞 → 전경(와이드) · 눈높이(미디엄) · 디테일
-  소품 🧸 → 정면 · 45도 · 디테일(손에 든 크기)
+  ① 인물 👤 → 얼굴(정면 클로즈업) · 얼굴 없는 정면(전신) · 뒷모습(전신)
+  ② 소품 🧸 → 정면 · 45도 · 디테일(손에 든 크기)
+  ③ 배경 🏞 → 전경(와이드) · 눈높이(미디엄) · 디테일
 
 샷마다 이미지 모델에 그대로 넣을 프롬프트를 만들어 두고, 만든(또는 받은) 참고 그림을 넣을 수 있다.
 장면 보드는 이 샷리스트를 이어 받아, 장면마다 인물 옷 · 머리 · 장소 · 소품이 같게 이어지게 한다.
@@ -38,20 +38,22 @@ MAX_SHOTS = 8
 KINDS = {
     "character": {"label": "인물", "icon": "👤", "prefix": "c", "shots": [
         ("face", "얼굴 (정면 클로즈업)", "얼굴 클로즈업, 정면, 눈높이, 무표정에 가까운 자연스러운 표정, 어깨 위까지"),
-        ("front", "정면 (전신)", "전신 정면 샷, 똑바로 선 자세, 머리부터 발끝까지 모두 보이게, 옷과 신발이 잘 보이게"),
-        ("back", "뒷면 (전신)", "전신 뒷모습 샷, 똑바로 선 자세, 머리 모양과 옷 뒷면이 잘 보이게"),
+        ("front", "얼굴 없는 정면 (전신)", "얼굴 없는 전신 정면 샷, 목 아래부터 발끝까지만 화면에 담고 얼굴과 머리는 화면 위로 잘려 보이지 않게, 똑바로 선 자세, 체형과 옷과 신발이 잘 보이게"),
+        ("back", "뒷모습 (전신)", "전신 뒷모습 샷, 머리부터 발끝까지, 얼굴은 보이지 않게, 똑바로 선 자세, 머리 모양과 옷 뒷면이 잘 보이게"),
     ], "tail": "캐릭터 참고 시트용, 단색 밝은 회색 배경, 균일한 스튜디오 조명, 한 사람만, 글자·로고 없음"},
-    "place": {"label": "배경", "icon": "🏞", "prefix": "p", "shots": [
-        ("wide", "전경 (와이드)", "와이드 설정샷, 공간 전체가 보이게, 눈높이보다 약간 높은 앵글"),
-        ("eye", "눈높이 (미디엄)", "사람 눈높이 미디엄 샷, 인물이 서 있을 자리 중심"),
-        ("detail", "디테일", "공간의 특징이 되는 물건·질감 클로즈업"),
-    ], "tail": "배경 참고용, 사람 없음, 글자·로고 없음"},
     "prop": {"label": "소품", "icon": "🧸", "prefix": "o", "shots": [
         ("front", "정면", "정면에서 본 제품 샷, 물건 전체가 보이게"),
         ("angle", "45도", "45도 위에서 본 샷, 입체감이 보이게"),
         ("detail", "디테일 · 크기", "손에 든 모습으로 크기 비교, 재질·무늬 클로즈업"),
     ], "tail": "소품 참고용, 단색 밝은 배경, 부드러운 그림자, 글자·로고 없음"},
+    "place": {"label": "배경", "icon": "🏞", "prefix": "p", "shots": [
+        ("wide", "전경 (와이드)", "와이드 설정샷, 공간 전체가 보이게, 눈높이보다 약간 높은 앵글"),
+        ("eye", "눈높이 (미디엄)", "사람 눈높이 미디엄 샷, 인물이 서 있을 자리 중심"),
+        ("detail", "디테일", "공간의 특징이 되는 물건·질감 클로즈업"),
+    ], "tail": "배경 참고용, 사람 없음, 글자·로고 없음"},
 }
+# 이름이 바뀐 기본 샷의 옛 이름 — 그림도 없고 직접 고치지도 않은 옛 샷은 새 구도로 바꾼다 (그림이 있으면 그대로 둔다)
+OLD_LABELS = {("character", "front"): "정면 (전신)", ("character", "back"): "뒷면 (전신)"}
 LIMITS = {"name": 60, "desc": 600, "label": 40, "prompt": 1200}
 
 
@@ -69,8 +71,17 @@ def new_shots(kind, name, desc, style=""):
             for key, label, phrase in KINDS[kind]["shots"]]
 
 
+def upgrade_shots(sl):
+    for it in sl["items"]:
+        for key, label, phrase in KINDS[it["kind"]]["shots"]:
+            for sh in it["shots"]:
+                if sh["key"] == key and sh.get("label") == OLD_LABELS.get((it["kind"], key)) and not sh.get("file") and not sh.get("custom"):
+                    sh["label"], sh["phrase"] = label, phrase
+
+
 def refresh_prompts(sl):
     """사람이 직접 고치지 않은(custom=False) 샷 프롬프트를 이름·생김새·스타일에 맞춰 다시 만든다."""
+    upgrade_shots(sl)
     for it in sl["items"]:
         for sh in it["shots"]:
             if not sh.get("custom"):
@@ -89,6 +100,7 @@ def load(slug):
     sl = read_json(path_of(slug) / "shotlist.json", None)
     if sl is None:
         raise ValueError(f"없는 샷리스트: {slug}")
+    refresh_prompts(sl)
     return sl
 
 
@@ -259,7 +271,7 @@ def to_md(sl, prompts=True):
                     line += f" — `{sh['prompt']}`"
                 out.append(line)
     if not sl["items"]:
-        out.append("\n(아직 비었음 — 👤 인물 · 🏞 배경 · 🧸 소품 버튼으로 추가)")
+        out.append("\n(아직 비었음 — 👤 인물 · 🧸 소품 · 🏞 배경 버튼으로 추가)")
     return "\n".join(out)
 
 

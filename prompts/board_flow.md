@@ -31,7 +31,7 @@
 0. `python tools/job.py {{JOB_ID}} --status visuals --note "영상 제작 시작 · 구글 Flow · {{VIDEO_MODEL}}"`. `boards/{{SLUG}}/board.json` 을 읽는다.
 1. **장면 이미지 — Nano Banana 3** (Flow 의 이미지 만들기 · 모델 {{IMAGE_MODEL}}, 목록에 없으면 가장 새 Nano Banana 를 고르고 job 에 이름을 적는다 · 비율 {{ASPECT}})
    장면마다 (1 → 끝), 이미 `scenes[i].image.file` 이 있으면 건너뛴다:
-   a. 참고 이미지(최대 4장)를 올린다: ① 덩어리 그림 `{{BOARD_DIR}}/blockout/sceneN.png` (구도) ② 그 장면에 나오는 인물 · 배경 · 소품의 샷리스트 참고 그림 ③ 핀터레스트 참고 그림(장면별 링크가 먼저, 없으면 보드 공통 링크 — 위 「핀터레스트」 절) ④ 앞 장면 이미지(이어짐).
+   a. 참고 이미지(최대 4장)를 올린다: ① 덩어리 그림 `{{BOARD_DIR}}/blockout/sceneN.png` (구도) ② 그 장면에 나오는 인물 · 소품 · 배경의 샷리스트 참고 그림 (인물은 얼굴이 보이면 얼굴 그림 + 「얼굴 없는 정면」 그림 — 얼굴은 앞의 것, 옷 · 체형은 뒤의 것만 따른다고 프롬프트에 적는다 · 뒤돌아 있으면 뒷모습 그림) ③ 핀터레스트 참고 그림(장면별 링크가 먼저, 없으면 보드 공통 링크 — 위 「핀터레스트」 절) ④ 앞 장면 이미지(이어짐).
    b. 프롬프트(영어): `Keep the exact composition, camera angle and positions of the grey blockout reference. Photorealistic cinematic film still. <화면 칸을 영어로 자세히>. <카메라 구도를 영어로>. <공통 프롬프트가 있으면 영어로>. Same character face, hair and wardrobe as the character references. No text, no watermark.`
    c. 여러 장이 나오면 덩어리 구도와 가장 가까운 한 장을 고른다. 다시 만들지 않는다 → 내려받아 `board.py latest ... --stage image --scene N`.
    끝나면 `--note "① 장면 이미지 N/M"`.
