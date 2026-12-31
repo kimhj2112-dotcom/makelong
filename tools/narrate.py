@@ -2,24 +2,22 @@
 
   python tools/narrate.py <slug>      → 장면별 길이와 전체 길이 출력
 
-목소리: 기본 edge-tts(무료). video.json 의 variant.voice_engine 이 "eleven" 이면 일레븐랩스(글자 수만큼 크레딧) → 막히면 edge-tts.
+목소리: 기본 edge-tts(무료). variant.eleven(사이트에서 고른 목소리)이 있으면 그 목소리 그대로. video.json 의 variant.voice_engine 이 "eleven" 이면 일레븐랩스(글자 수만큼 크레딧) → 막히면 edge-tts.
 """
 import asyncio
 import hashlib
 import json
-import os
 import re
 import sys
 import urllib.error
-import urllib.request
 
 import numpy as np
 
 from common import ffmpeg, load_video, media, read_json, write_json
+from elevoices import VoiceError, api_key, call, synth
 from variant import VOICES
 
 SR = 44100
-ELEVEN = "https://api.elevenlabs.io/v1"
 _voices = {}
 
 
@@ -42,14 +40,17 @@ async def edge(text, preset, mp3):
 
 
 def eleven_call(path, body=None):
-    req = urllib.request.Request(ELEVEN + path, data=json.dumps(body).encode() if body else None,
-                                 headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"], "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=180) as r:
-        return r.read()
+    key = api_key()
+    if not key:
+        raise VoiceError("ELEVENLABS_API_KEY 가 이 PC에 없습니다", 401)
+    return call(path, key, body)
 
 
-def eleven(text, preset, mp3):
-    """계정에서 쓸 수 있는 목소리 중 후보 이름 순서대로."""
+def eleven(text, preset, mp3, chosen=None):
+    """사용자가 고른 목소리 그대로, 없으면 계정에서 쓸 수 있는 목소리 중 후보 이름 순서대로."""
+    if chosen:
+        mp3.write_bytes(synth(text, chosen, preset["speed"], {"stability": 0.4, "similarity_boost": 0.8, "style": 0.4}))
+        return
     if not _voices:
         for v in json.loads(eleven_call("/voices"))["voices"]:
             _voices[v["name"].split()[0]] = v["voice_id"]
@@ -71,18 +72,19 @@ def scenes_audio(video, log=print):
     folder.mkdir(exist_ok=True)
     var = video.get("variant") or {}
     preset = VOICES.get(var.get("voice"), VOICES["calm_m"])
-    engine = var.get("voice_engine", "edge")
+    engine, chosen = var.get("voice_engine", "edge"), var.get("eleven")
     for i, sc in enumerate(video["scenes"]):
         text = sc["narration"].strip()
         for eng in dict.fromkeys([engine, "edge"]):
-            key = hashlib.sha1(f"{eng}|{var.get('voice')}|{text}".encode()).hexdigest()[:16]
+            who = f"{chosen['voice_id']}|{chosen.get('model')}" if eng == "eleven" and chosen else var.get("voice")
+            key = hashlib.sha1(f"{eng}|{who}|{text}".encode()).hexdigest()[:16]
             mp3, meta = folder / f"{key}.mp3", folder / f"{key}.json"
             if meta.is_file() and mp3.is_file():
                 break
             try:
                 words = []
                 if eng == "eleven":
-                    eleven(text, preset, mp3)
+                    eleven(text, preset, mp3, chosen)
                 else:
                     for attempt in range(3):  # edge-tts 는 가끔 끊긴다
                         try:

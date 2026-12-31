@@ -55,6 +55,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).parent / "tools"))
+import elevoices  # noqa: E402
 import variant as variants  # noqa: E402
 from check import problems  # noqa: E402
 from common import JOBS, LOCAL, ROOT, SLUG_RE, VIDEOS, browser, read_json, write_json  # noqa: E402
@@ -670,12 +671,17 @@ def prepare(b):
     cast, err = check_presenter(b.get("presenter"))
     if err:
         return 400, {"error": err}
+    eleven, err = elevoices.check(b.get("eleven_voice"))
+    if err:
+        return 400, {"error": err}
     with lock:
         if not b.get("force") and any(j["status"] in ACTIVE and not j.get("stale") and not BOARD_KIND.match(j.get("kind") or "") for j in jobs()):
             return 409, {"error": "이미 만들고 있는 영상이 있습니다"}
         want = b.get("variant") if isinstance(b.get("variant"), dict) else {}
         v = variants.pick({k: x for k, x in want.items() if isinstance(x, str)})
-        v["voice_engine"] = "eleven" if b.get("eleven") is True else "edge"
+        v["voice_engine"] = "eleven" if b.get("eleven") is True or eleven else "edge"
+        if eleven:
+            v["eleven"] = eleven
         if cast and cast.get("virtual") and v.get("voice") not in ("bright_f", "warm_f"):  # AI 강사는 20대 여성 목소리
             v["voice"] = CAST_VOICE[cast["virtual"]["persona"]]
         job = new_job(kind="prepare", auto=b.get("review") is not True, root=str(ROOT), mode="script" if script else "topic", topic=topic, minutes=minutes, refs=urls, refs_mode=refs_mode, variant=v, variant_labels=variants.describe(v),
@@ -1245,6 +1251,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, shottool.load(q.get("slug", "")))
             except ValueError as e:
                 return self.send_json(404, {"error": str(e)})
+        if path == "/api/eleven":
+            return self.send_json(200, elevoices.catalog())
         if path == "/api/variants":
             v = variants.pick(q)
             return self.send_json(200, {"catalog": variants.catalog(), "next": v})

@@ -66,3 +66,10 @@ tools/board.py shotlist.py   장면 보드 · 샷리스트 (board.html · 구글
 videos/<slug>/          대본 · 조사 기록 · 완성 영상
 ```
 작업 상태와 원본 클립은 드라이브가 아니라 `%LOCALAPPDATA%\makelong` 에 둔다.
+
+## 일레븐랩스 목소리 고르기
+첫 화면의 「🎙️ 일레븐랩스 목소리 고르기」에서 미리듣기 · 가격(크레딧 · 달러 · 원)을 보고 고른다. 안 고르면 예전처럼 자동.
+- 목록은 `tools/eleven_voices.json`(저장본). API 키가 있으면 실시간 목록 · 목소리별 요금 배율 · 남은 크레딧이 나온다.
+- 키: 윈도우 `setx ELEVENLABS_API_KEY "키"` / 리눅스 `~/.config/environment.d/elevenlabs.conf` 에 `ELEVENLABS_API_KEY=키` 한 줄 (`chmod 600`). 키는 PC에만 둔다.
+- 라이브러리 목소리는 유료 플랜(Starter 이상)에서만 API 로 쓸 수 있다. 실패하면 다른 유료 목소리로 바꾸지 않고 edge-tts(무료)로 만든다.
+- `tools/elevoices.py` · `tools/eleven_voices.json` · `assets/voicepick.*` 는 makeshort 와 makelong 이 같은 파일이다 — 고치면 양쪽에 복사.

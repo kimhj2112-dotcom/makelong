@@ -2,6 +2,9 @@
 const KINDS = [["angle", "이야기 형식"], ["motion", "모션그래픽"], ["music", "배경음악"], ["voice", "목소리"], ["route", "영상 재료"]];
 const pinned = {};
 let next = null, before = null;
+// 롱폼 글자 수 — 내 대본이면 그 길이, 아니면 고른 길이(1분에 약 370자)
+const voicePick = VoicePick($("#voicePick"), { unit: "롱폼 1편", chars: () => (mode === "script" ? scriptText().length : 0) || (choice.minutes || 5) * 370,
+  onChange: (v) => { $("#eleven").checked = !!v; $("#eleven").disabled = !!v; } });
 
 // ── 만들기 ──
 const picked = () => [...document.querySelectorAll("#refs input:checked")].map((i) => i.value);
@@ -49,7 +52,7 @@ async function make(force = false) {
   try {
     const meta = script === null ? $("#meta").value.trim() : "";
     const j = await post("api/make", { meta, ...(script !== null && { script }), topic: $("#topic").value.trim(), refs: choice.refs === "pick" ? picked() : [], refs_mode: script !== null ? "none" : choice.refs,
-      minutes: choice.minutes || 5, eleven: $("#eleven").checked,
+      minutes: choice.minutes || 5, eleven: $("#eleven").checked, eleven_voice: voicePick.value(),
       review: $("#review").checked, force, template, materials, presenter, variant: next ? Object.fromEntries(KINDS.map(([k]) => [k, pinned[k] || next[k]])) : {} });
     if (script !== null && j.mode !== "script") toast("서버가 예전 버전이라 대본이 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요");
     else if (script !== null) { toast(`v${j.variant.version} 시작 · 내 대본 · ${j.variant_labels.motion}`); $("#script").value = ""; localStorage.removeItem("scriptDraft"); countScript(); }
@@ -59,6 +62,8 @@ async function make(force = false) {
     else if (materials || presenter) resetInputs();
     if (meta && !j.meta) toast("서버가 예전 버전이라 메타AI 답은 빠졌어요. 서버 창을 닫고 start.bat 을 다시 실행해 주세요"); else $("#meta").value = "";
     $("#refs").innerHTML = ""; $("#refBox").open = false;
+    if (voicePick.value() && !j.variant.eleven) toast("서버가 예전 버전이라 고른 목소리는 빠졌어요. 서버를 다시 켜 주세요");
+    voicePick.clear();
     for (const k in pinned) delete pinned[k];
     Object.assign(choice, { minutes: null, refs: null }); // 다음 영상은 다시 고른다
     loadVariant();
@@ -435,6 +440,7 @@ function missing() {
   return need;
 }
 function refreshReady() {
+  voicePick.refresh();
   const need = missing(), btn = $("#btnMake");
   btn.disabled = need.length > 0;
   $("#pickHint").textContent = need.length ? `${need.join(" · ")}을(를) 고르면 만들 수 있어요` : "준비됐어요. 눌러서 시작하세요";

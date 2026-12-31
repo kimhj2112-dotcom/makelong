@@ -6,6 +6,7 @@
   <title>makelong · 롱폼 제작 작업실</title>
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/long.css">
+  <link rel="stylesheet" href="assets/voicepick.css">
 </head>
 <body>
   <header class="topbar">
@@ -70,8 +71,9 @@
             <div class="pk-group"><h4>🗣️ 목소리</h4><div class="pk-cards" id="pkVoice" role="radiogroup" aria-label="목소리"></div></div>
             <div class="pk-group"><h4>🎥 영상 재료</h4><div class="pk-cards" id="pkRoute" role="radiogroup" aria-label="영상 재료"></div></div>
           </details>
+          <div id="voicePick"></div>
           <div class="opts">
-            <label><input type="checkbox" id="eleven"> 일레븐랩스 목소리 (크레딧 사용)</label>
+            <label><input type="checkbox" id="eleven"> 일레븐랩스 목소리 자동 (크레딧 사용)</label>
             <label><input type="checkbox" id="review"> 장면을 먼저 확인하고 만들기</label>
           </div>
         </section>
@@ -195,6 +197,7 @@
   </main>
   <div class="toast" id="toast" role="status"></div>
   <script src="assets/common.js"></script>
+  <script src="assets/voicepick.js"></script>
   <script src="assets/app.js"></script>
 </body>
 </html>

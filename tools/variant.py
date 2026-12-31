@@ -102,7 +102,10 @@ def pick(overrides=None, seed=None):
 
 
 def describe(v):
-    return {k: t[v[k]]["label"] for k, t in KINDS.items() if v.get(k) in t}
+    out = {k: t[v[k]]["label"] for k, t in KINDS.items() if v.get(k) in t}
+    if v.get("eleven"):  # 사용자가 고른 일레븐랩스 목소리
+        out["voice"] = f"{v['eleven'].get('name')} (일레븐랩스)"
+    return out
 
 
 def prompt_block(v):
