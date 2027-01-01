@@ -17,6 +17,33 @@ function tab(n) {
   syncUrl(n);
   if (n === "2") renderEdit();
   if (n === "1") renderShotLink();
+  if (n === "4") checkGate();
+}
+
+// 🔒 영상 제작은 줄거리 · 샷리스트(그림까지) · 장면표가 다 찬 뒤에만 — 서버도 같은 기준으로 막는다
+const locked = () => !!(B && (B.missing || []).length);
+function renderGate() {
+  const m = (B && B.missing) || [], lock = m.length > 0;
+  $("#gateTag").textContent = lock ? `🔒 ${m.length}가지 남음` : "무료 크레딧 앱";
+  $("#fGate").hidden = !lock;
+  if (lock) {
+    const link = !B.shotlist && S ? `<button class="btn primary" data-gate="link">지금 연 샷리스트 「${esc(S.title || S.slug)}」 잇기</button>` : "";
+    $("#fGate").innerHTML = `<h3>🔒 줄거리와 샷리스트를 다 채우면 영상 제작이 열려요 <small>${m.length}가지 남음</small></h3>
+      <ul>${m.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>
+      <div class="actions">${link}${[...new Set(m.map((x) => x.tab))].map((t) => `<button class="btn" data-gate="${t}">${t === 0 ? "⓪ 줄거리 · 샷리스트 채우러 가기" : "② 장면표 화면 칸 채우러 가기"}</button>`).join("")}</div>
+      <p class="hint">그림은 ⓪ 탭의 「🍌 Nano Banana 3로 그림」으로 빈 샷만 만들거나 ⬆ 로 직접 넣어요. 필요 없는 샷은 ✕ 로 빼면 돼요.</p>`;
+  }
+  const why = "줄거리와 샷리스트를 다 채우면 눌러져요";
+  const motion = !!B && (B.scenes.some((s) => s.blockout) || !!(B.animatic && B.animatic.file));
+  ["#btnFlow", "#btnMv"].forEach((id) => { $(id).disabled = lock || !motion; $(id).title = lock ? why : motion ? "" : "먼저 ③ 덩어리 모션을 만들어 주세요"; });
+  const app = $("#btnApp"); if (app) { app.disabled = lock; app.title = lock ? why : ""; }
+  const day = $("#btnDaily"); if (day && lock && !day.classList.contains("on")) { day.disabled = true; day.title = why; }  // 켜 둔 것은 끌 수 있게 둔다
+  const vid = $("#chatKind option[value=video]"); vid.disabled = lock; if (lock && $("#chatKind").value === "video") $("#chatKind").value = "image";
+}
+async function checkGate() {  // 샷리스트를 고치고 돌아왔을 때 다시 센다
+  if (!B) return;
+  const slug = B.slug;
+  try { if (sDirty) await saveShots(); const b = await api(`/api/board?slug=${encodeURIComponent(slug)}`); if (B && B.slug === slug) { const was = locked(); B.missing = b.missing; if (was && !locked()) renderFlow(); else renderGate(); } } catch { /* 다음에 */ }
 }
 
 function syncUrl(n) {
@@ -41,7 +68,7 @@ function tableHTML(b) {
 
 function render() {
   $("#autoBox").hidden = !!B;
-  if (!B) { $("#table1").innerHTML = ""; $("#act1").hidden = true; return; }
+  if (!B) { $("#table1").innerHTML = ""; $("#act1").hidden = true; renderGate(); return; }
   $("#table1").innerHTML = tableHTML(B);
   $("#act1").hidden = false;
   ["#text", "#title", "#style"].forEach((id) => { const k = id.slice(1); $(id).value = k === "text" ? (B.source_text || "") : (B[k] || ""); });
@@ -126,8 +153,6 @@ function renderFlow() {
   $("#fModel").innerHTML = OPT.video_models.map((m) => `<option value="${m.id}">${esc(m.label)}${m.id === OPT.default_video_model ? " — 기본" : ""}</option>`).join("");
   $("#fModel").value = B.video_model || OPT.default_video_model; fNote();
   document.querySelectorAll(".flowOk").forEach((c) => (c.checked = localStorage.getItem(okKey()) === "1"));
-  const ready = B.scenes.some((s) => s.blockout) || !!(B.animatic && B.animatic.file);
-  ["#btnFlow", "#btnMv"].forEach((id) => { $(id).disabled = !ready; if (!ready) $(id).title = "먼저 ③ 덩어리 모션을 만들어 주세요"; });
   $("#photos").innerHTML = ["face", "body", "daily"].map((k) => photoSlot(k, false)).join("");
   $("#chatPhotos").innerHTML = ["face", "daily", "body"].map((k) => photoSlot(k, true)).join("")
     + `<label class="ok consent"><input type="checkbox" id="chatConsent"> 사진 속 인물이 본인이거나 사용 허락을 받았어요</label>`;
@@ -139,6 +164,7 @@ function renderFlow() {
   renderChat();
   renderDaily();
   renderCost();
+  renderGate();
 }
 
 // 🆓 날마다 무료 크레딧으로 만들기 — 고른 앱의 하루 무료 몫씩, 이 PC 의 서버가 정한 시각에 날마다 이어서
@@ -159,6 +185,7 @@ function renderDaily() {
   const what = flow ? (m === "mv" ? "구글 Flow · 뮤직비디오 (Omni 1.2 Ingredients)" : "구글 Flow · 일반 영상 (Veo 3.1 Lite 만)") : `${A.name} · ${A.model}`;
   const hour = d.hour ?? 9;
   const state = !p.todo ? "✅ 모든 장면에 영상이 있어요"
+    : on && locked() ? "⏸ 켜져 있지만 기다리는 중 · 줄거리와 샷리스트가 다 차면 이어서 시작해요"
     : on ? `🟢 켜짐 · 날마다 ${hour}시에 무료 크레딧이 채워지면 이 PC 가 이어서 만들어요${d.last ? ` · 마지막 ${esc(d.last)}` : ""} · 다음 몫 ${rng}`
     : `다음 몫 ${rng}${p.scenes.length ? "" : ` — 한 장면 값이 하루 무료(${p.budget})보다 커요`}`;
   $("#fDaily").innerHTML = `<div class="final-go">
@@ -243,7 +270,7 @@ function renderAppGo() {
   };
   $("#appGo").querySelectorAll("[data-ap]").forEach((el) => el.onchange = () => {
     const all = JSON.parse(localStorage.getItem(APKEY) || "{}");
-    all[app] = { ...(all[app] || {}), [el.dataset.ap]: el.value }; localStorage.setItem(APKEY, JSON.stringify(all)); renderAppGo();
+    all[app] = { ...(all[app] || {}), [el.dataset.ap]: el.value }; localStorage.setItem(APKEY, JSON.stringify(all)); renderAppGo(); renderGate();
   });
   $("#btnApp").onclick = async (ev) => {
     ripple(ev);
@@ -544,6 +571,11 @@ async function init() {
   $("#btnMotion").onclick = (e) => runMotion(false, e);
   $("#btnMotionDraft").onclick = (e) => runMotion(true, e);
   $("#btnBlock").onclick = async () => { await post("/api/board/blockout", { slug: B.slug }); toast("덩어리 그림을 만드는 중"); setTimeout(() => openBoard(B.slug, false), 2500); };
+  $("#fGate").addEventListener("click", async (e) => {
+    const g = e.target.closest("[data-gate]"); if (!g) return;
+    if (g.dataset.gate !== "link") return tab(g.dataset.gate);
+    try { B = await post("/api/board/save", { slug: B.slug, shotlist: S.slug }); render(); toast("샷리스트를 이 보드에 이었어요"); } catch (err) { toast(err.message); }
+  });
   $("#btnFlow").onclick = (e) => runFlow("flow", e);
   $("#btnMv").onclick = (e) => runFlow("mv", e);
   $("#chatSend").onclick = (e) => sendChat(e);

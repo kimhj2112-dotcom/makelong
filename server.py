@@ -852,6 +852,31 @@ def shotlist_brief(bd):
     return f"샷리스트 `{sl['slug']}` ({sl.get('title', '')}) — 장면마다 아래 생김새를 그대로 지킨다:\n" + shottool.brief(sl)
 
 
+def video_missing(bd):
+    """영상 제작을 열기 전에 채울 것 [{"tab", "text"}] — 줄거리 · 샷리스트(그림까지) · 장면표의 화면 칸이 다 차야 [] 이 된다."""
+    out = []
+    try:
+        if not bd.get("shotlist"):
+            raise ValueError("이 보드에 이어진 샷리스트가 없어요")
+        out += [{"tab": 0, "text": t} for t in shottool.missing(shottool.load(bd["shotlist"]))]
+    except ValueError as e:
+        out.append({"tab": 0, "text": str(e)})
+    blank = [str(s["n"]) for s in bd.get("scenes", []) if not (s.get("visual") or "").strip()]
+    if blank or not bd.get("scenes"):
+        out.append({"tab": 2, "text": f"장면표 「화면」 칸이 비어 있음: 장면 {', '.join(blank)}" if blank else "장면표가 비어 있어요"})
+    return out
+
+
+def video_gate(bd):
+    """아직 덜 찼으면 (400, 이유), 다 찼으면 None. 「그래도 새로 시작」(force)으로도 넘어갈 수 없다."""
+    m = video_missing(bd)
+    return (400, {"error": f"줄거리와 샷리스트를 다 채워야 영상을 만들 수 있어요 — {m[0]['text']}" + (f" 외 {len(m) - 1}가지" if len(m) > 1 else ""), "missing": m}) if m else None
+
+
+def board_view(bd):
+    return {**bd, "estimate": boardtool.estimate(bd), "balances": boardtool.free_balances(), "missing": video_missing(bd)}
+
+
 def board_rep(slug):
     bd = boardtool.load(slug)
     f = boardtool.flow_of(bd)
@@ -867,6 +892,8 @@ def board_launch(step, b):
     bd, rep = board_rep(slug)
     prompt_file, kind, label = BOARD_STEPS[step]
     extra = {"slug": slug, "topic": bd.get("title") or slug, "board_step": step}
+    if step != "refine" and (stop := video_gate(bd)):
+        return stop
     if step in ("flow", "mv"):
         if b.get("confirm") is not True:
             return 400, {"error": "구글 Flow 크레딧을 쓰는 단계예요 — 「Flow 크레딧 사용을 허락합니다」에 체크해 주세요"}
@@ -929,6 +956,8 @@ def board_daily(b):
     bd = boardtool.load(slug)
     if not b.get("on"):
         return 200, boardtool.set_daily(slug, False)
+    if stop := video_gate(bd):
+        return stop
     mode = b.get("mode") if b.get("mode") in boardtool.MODES else boardtool.flow_of(bd)["mode"]
     app = b.get("app") if b.get("app") in boardtool.VIDEO_APPS else boardtool.app_of(bd)
     if app != "flow":
@@ -965,6 +994,8 @@ def run_daily(slug):
     busy = [j for j in jobs() if j.get("slug") == slug and j.get("kind") in VIDEO_KINDS and j["status"] in ACTIVE and not j.get("stale")]
     if busy:
         return 409, {"error": "이 보드의 영상 작업이 이미 돌고 있어요 — 끝나면 이어서 해요"}
+    if stop := video_gate(bd):  # 켜 둔 채로 기다린다 — 다 채워지면 서버가 1분 안에 오늘 몫을 시작한다
+        return 409, stop[1]
     plan = boardtool.daily_plan(bd, "mv" if step == "mv" else "film", app=app)
     if not plan["todo"]:
         boardtool.set_daily(slug, False)
@@ -1001,6 +1032,8 @@ def board_chat(b):
     if not text:
         return 400, {"error": "프롬프트를 적어 주세요"}
     kind = b.get("kind") if b.get("kind") in ("image", "video") else "image"
+    if kind == "video" and (stop := video_gate(bd)):
+        return stop
     photos = boardtool.flow_of(bd)["photos"]
     want = [k for k in (b.get("photos") or []) if k in boardtool.PHOTO_KINDS and photos.get(k)]
     if want and b.get("consent") is not True:
@@ -1139,7 +1172,7 @@ def board_post(path, b):
         boardtool.load(slug)  # 없는 보드면 ValueError
         if path == "/api/board/save":
             bd = boardtool.update(slug, b)
-            return 200, {**bd, "estimate": boardtool.estimate(bd), "balances": boardtool.free_balances()}
+            return 200, board_view(bd)
         if path == "/api/board/blockout":
             return 201, board_bg(slug, "board-blockout", boardtool.blockout, "덩어리 그림 완료")
         if path == "/api/board/animatic":
@@ -1320,7 +1353,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/board":
             try:
                 bd = boardtool.load(q.get("slug", ""))
-                return self.send_json(200, {**bd, "estimate": boardtool.estimate(bd), "balances": boardtool.free_balances()})
+                return self.send_json(200, board_view(bd))
             except ValueError as e:
                 return self.send_json(404, {"error": str(e)})
         if path == "/api/shotlists":

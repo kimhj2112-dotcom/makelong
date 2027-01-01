@@ -201,3 +201,9 @@
 .app strong { font-size: 20px; }
 .app-note { color: var(--sub); font-size: 12px; }
 #appGo .f-opts input[type=number] { width: 120px; }
+
+/* 🔒 줄거리 · 샷리스트가 다 차야 열리는 영상 제작 */
+.gate { margin: 4px 0 22px; padding: 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--accent); }
+.gate h3 { margin: 0 0 8px; font-size: 18px; }
+.gate h3 small { color: var(--sub); font-weight: 400; }
+.gate ul { margin: 0 0 12px; padding-left: 20px; max-height: 240px; overflow: auto; line-height: 1.7; }

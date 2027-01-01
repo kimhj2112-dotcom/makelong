@@ -275,6 +275,26 @@ def to_md(sl, prompts=True):
     return "\n".join(out)
 
 
+def missing(sl):
+    """영상 제작 전에 더 채워야 하는 것 — [] 이면 줄거리와 샷리스트가 다 찼다. 이름 · 생김새 · 그림이 모두 빈 항목은 안 쓰는 것으로 본다."""
+    out = []
+    if not (sl.get("story") or "").strip():
+        out.append("줄거리가 비어 있어요")
+    used = [it for it in sl["items"] if (it.get("name") or "").strip() or (it.get("desc") or "").strip() or any(s.get("file") for s in it["shots"])]
+    if not used:
+        out.append("샷리스트가 비어 있어요 — 인물 · 소품 · 배경을 넣어 주세요")
+    for kind, k in KINDS.items():
+        for it in (x for x in used if x["kind"] == kind):
+            name = f"{k['label']} 「{it.get('name') or it['id']}」"
+            blank = [w for w, key in (("이름", "name"), ("생김새", "desc")) if not (it.get(key) or "").strip()]
+            if blank:
+                out.append(f"{name} — {' · '.join(blank)} 비어 있음")
+            pics = [s.get("label") or s["key"] for s in it["shots"] if not s.get("file")]
+            if pics or not it["shots"]:
+                out.append(f"{name} — 그림 없음: {', '.join(pics) or '샷이 없음'}")
+    return out
+
+
 def brief(sl):
     """장면 보드 지시서에 넣을 짧은 설정 (프롬프트 없이 이름 · 생김새만)."""
     lines = []

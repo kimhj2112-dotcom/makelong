@@ -28,7 +28,7 @@
       <button role="tab" data-tab="1">① ✍️ 대본 · 장면표</button>
       <button role="tab" data-tab="2">② 화면 고치기</button>
       <button role="tab" data-tab="3">③ 덩어리 모션 <small>무료</small></button>
-      <button role="tab" data-tab="4">④ 🎬 영상 제작 <small>무료 크레딧 앱</small></button>
+      <button role="tab" data-tab="4">④ 🎬 영상 제작 <small id="gateTag">무료 크레딧 앱</small></button>
       <a class="tab-link" id="topupLink" href="https://one.google.com/ai/activity" target="_blank" rel="noopener" title="Google One 「AI 크레딧 받기」 화면을 새 탭으로 열어요 — 결제는 직접">💳 크레딧 충전 <small>Google One ↗</small></a>
     </nav>
 
@@ -133,6 +133,7 @@
 
     <!-- ④ 영상 제작 (구글 Flow) -->
     <section class="tab" data-panel="4">
+      <div class="gate" id="fGate" aria-live="polite" hidden></div>
       <h3 class="sub-h">영상 만들 앱 고르기 <small>myfolder 「내 무료 크레딧」 앱 · 잔액은 makelong 작업 기록 + myfolder 직접 확인 값</small></h3>
       <div class="apps" id="fApps" role="radiogroup" aria-label="영상 만들 앱"></div>
       <div id="appGo" aria-live="polite"></div>
