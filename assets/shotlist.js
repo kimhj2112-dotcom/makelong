@@ -99,6 +99,19 @@ async function saveShots(quiet = true) {
   }
 }
 
+// ✕ 샷 빼기 · 🗑 항목 지우기 — 그새 Claude 가 그림을 넣어 rev 가 바뀌었으면 새로 불러온 뒤 지운다 (충돌로 클릭이 취소되지 않게)
+async function dropShots(sel) {
+  try {
+    if (sDirty) await saveShots();
+    const now = await api(`/api/shotlist?slug=${encodeURIComponent(S.slug)}`);
+    if (now.rev !== S.rev) await openShots(S.slug);
+    const el = document.querySelector(sel);
+    if (el) { el.remove(); await saveShots(); }
+    renderShots(); renderShotLink();
+    await checkGate();  // ④ 영상 제작 잠금도 바로 다시 센다
+  } catch (err) { toast(err.message); }
+}
+
 function soon() { sDirty = true; sState(); clearTimeout(sTimer); sTimer = setTimeout(() => saveShots(), 1200); }
 
 async function loadShotList() {
@@ -202,11 +215,11 @@ async function initShots() {
     const card = t.closest(".si"), fig = t.closest(".ss");
     if (t.matches("[data-copy]")) return copyText(fig.querySelector("[data-f=prompt]").value);
     if (t.matches("[data-auto]")) { fig.querySelector("[data-f=prompt]").dataset.custom = "0"; await saveShots(); return renderShots(); }
-    if (t.matches("[data-rmshot]")) { fig.remove(); return saveShots(); }
+    if (t.matches("[data-rmshot]")) return dropShots(`.si[data-id="${card.dataset.id}"] .ss[data-key="${fig.dataset.key}"]`);
     if (t.matches("[data-rmitem]")) {
       const name = card.querySelector("[data-f=name]").value || card.dataset.id;
       if (!window.confirm(`「${name}」과(와) 그 샷을 샷리스트에서 지울까요?`)) return;
-      card.remove(); await saveShots(); return renderShots();
+      return dropShots(`.si[data-id="${card.dataset.id}"]`);
     }
     if (t.matches("[data-addshot]")) {
       const used = new Set([...card.querySelectorAll(".ss")].map((f) => f.dataset.key));
