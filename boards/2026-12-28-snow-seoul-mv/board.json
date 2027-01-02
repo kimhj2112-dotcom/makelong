@@ -10,7 +10,7 @@
   "image_model": "Nano Banana 3",
   "video_model": "veo31",
   "flow": {
-    "mode": "film",
+    "mode": "mv",
     "res": "720p",
     "pins": [],
     "prompt": "모든 샷에서 같은 시간대(늦은 오후 골든아워 햇빛)를 유지해 줘\n모든 샷에서 같은 옷을 유지해 줘 — 흰 크롭 티, 연청 와이드 데님, 흰 운동화\n얼굴 사진의 인물과 같은 얼굴 · 같은 머리 모양으로, 전신 사진의 체형을 그대로\n같은 조명 · 같은 색감(따뜻한 필름 톤)으로 모든 샷을 맞춰 줘",
@@ -104,7 +104,7 @@
       }
     ],
     "daily": {
-      "on": true,
+      "on": false,
       "hour": 7,
       "mode": "film",
       "pc": "rea",
@@ -643,7 +643,7 @@
       }
     }
   ],
-  "updated": "2026-12-31T19:36:53",
+  "updated": "2027-01-01T07:00:30",
   "shotlist": "2026-12-28-snow-seoul-mv",
   "animatic": {
     "file": "boards/2026-12-28-snow-seoul-mv/animatic_draft.mp4",
@@ -657,5 +657,6 @@
     "bpm": 73.8,
     "beat": 0.77,
     "sfx": 0.22
-  }
+  },
+  "video_app": "flow"
 }
