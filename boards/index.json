@@ -1,15 +1,33 @@
 {
   "boards": [
     {
+      "slug": "2027-01-01-board",
+      "title": "엄마의 김밥",
+      "stage": "flow",
+      "scenes": 30,
+      "seconds": 180.0,
+      "updated": "2027-01-02T09:06:57",
+      "thumb": "boards/2027-01-01-board/image/scene1.png",
+      "aspect": "16:9",
+      "mode": "film",
+      "shotlist": "2027-01-01-https-drive-google-com-file-d-1t4etoyj",
+      "animatic": "boards/2027-01-01-board/animatic.mp4",
+      "final": null,
+      "done": {
+        "image": 5,
+        "video": 5
+      }
+    },
+    {
       "slug": "2026-12-28-snow-seoul-mv",
       "title": "Snow Seoul MV",
       "stage": "done",
       "scenes": 24,
       "seconds": 180.0,
-      "updated": "2026-12-31T19:36:53",
+      "updated": "2027-01-01T07:00:30",
       "thumb": "boards/2026-12-28-snow-seoul-mv/image/scene1.png",
       "aspect": "16:9",
-      "mode": "film",
+      "mode": "mv",
       "shotlist": "2026-12-28-snow-seoul-mv",
       "animatic": "boards/2026-12-28-snow-seoul-mv/animatic_draft.mp4",
       "final": "boards/2026-12-28-snow-seoul-mv/final_mv.mp4",
